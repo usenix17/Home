@@ -22,3 +22,18 @@
 # roles/freebsd_swap.
 freebsd_swap_devices:
   - /dev/gpt/swap1
+
+# --- NFS exports (backported from mimir's hand-maintained /etc/exports, now
+# managed by roles/nfs -> templates/exports.j2). The role appends the krb5 sec
+# flavors (nfs_exports_sec). Per-share `krb5: false` opts a share out of krb5.
+# Note: /mnt/Comet previously used `-mapall="bair"` (forced every client to bair,
+# which squashed identity and broke directory listing); switched to the same
+# `-maproot="root":"wheel"` convention as the other shares so per-user identity
+# (and krb5 principals) pass through.
+nfs_exports:
+  - { path: "/mnt/Store",        opts: '-alldirs -maproot="root"' }
+  - { path: "/mnt/Store/Music",  opts: '-alldirs -maproot="root":"wheel"' }
+  - { path: "/mnt/Store/Videos", opts: '-alldirs -maproot="root":"wheel"' }
+  - { path: "/mnt/Backup",       opts: '-alldirs -maproot="root":"wheel"' }
+  - { path: "/mnt/Comet",        opts: '-alldirs -maproot="root":"wheel"' }
+  - { path: "/mnt/tank2",        opts: '-alldirs -maproot="root":"wheel"' }

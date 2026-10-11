@@ -1,0 +1,27 @@
+---
+# idmap + gss daemons first, then mountd reloads the export table. mountd reload
+# (SIGHUP) re-reads /etc/exports -- including sec= flavors and the V4: root -- into
+# the kernel export table without interrupting in-flight NFS. nfsd does NOT re-read
+# exports and needs no restart for krb5 (it consults the running gssd on demand),
+# so the export change deliberately notifies only `reload mountd`. The `restart
+# nfsd` handler is kept for manual use but is intentionally not wired up.
+
+- name: restart nfsuserd
+  ansible.builtin.service:
+    name: nfsuserd
+    state: restarted
+
+- name: restart gssd
+  ansible.builtin.service:
+    name: gssd
+    state: restarted
+
+- name: reload mountd
+  ansible.builtin.service:
+    name: mountd
+    state: reloaded
+
+- name: restart nfsd
+  ansible.builtin.service:
+    name: nfsd
+    state: restarted

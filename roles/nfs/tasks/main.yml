@@ -12,3 +12,143 @@
   loop: "{{ nfs_sysctls | dict2items }}"
   loop_control:
     label: "{{ item.key }}"
+
+# ---------------------------------------------------------------------------
+# Kerberized NFSv4 (sec=krb5) -- GSS + idmap daemons
+# ---------------------------------------------------------------------------
+- name: "Enable NFSv4 idmap + GSS daemons in rc.conf"
+  community.general.sysrc:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+  loop:
+    - { name: "nfsuserd_enable", value: "YES" }
+    - { name: "nfsuserd_flags",  value: "-domain {{ nfs_nfsuserd_domain }}" }
+    - { name: "gssd_enable",     value: "YES" }
+  loop_control:
+    label: "{{ item.name }}"
+  when: nfs_krb5_enabled
+  notify:
+    - restart nfsuserd
+    - restart gssd
+
+- name: "Ensure gssd + nfsuserd are running"
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - nfsuserd
+    - gssd
+  when: nfs_krb5_enabled
+
+# ---------------------------------------------------------------------------
+# nfs/<host> service keytab (one-time, idempotent) -- merged into the existing
+# /etc/krb5.keytab so the host principal (from enrollment) is preserved.
+# ---------------------------------------------------------------------------
+- name: "Check whether the nfs service principal is already in the keytab"
+  ansible.builtin.command: "klist -k {{ nfs_krb5_keytab }}"
+  register: nfs_keytab_klist
+  changed_when: false
+  failed_when: false
+  when: nfs_krb5_enabled
+
+- name: "Provision the nfs service keytab"
+  when:
+    - nfs_krb5_enabled
+    - nfs_krb5_fetch_keytab
+    - "nfs_krb5_principal not in (nfs_keytab_klist.stdout | default(''))"
+  block:
+    # The IPA admin operations run ON the IPA server (it always has ipa +
+    # ipa-getkeytab), so the play works from any control node. kinit reads the
+    # password from stdin -- no pexpect needed. become: false -- none of these
+    # need root on the IPA server.
+    - name: "Get kerberos ticket (admin, on the IPA server)"
+      ansible.builtin.command: kinit admin
+      args:
+        stdin: "{{ become_pass }}"
+      delegate_to: "{{ ipa_server }}"
+      become: false
+      changed_when: true
+      no_log: true
+
+    - name: "Ensure nfs service principal exists in IPA"
+      ansible.builtin.command: "ipa service-add {{ nfs_krb5_principal }}@{{ ipa_realm }}"
+      register: nfs_svc_add
+      changed_when: nfs_svc_add.rc == 0
+      failed_when: nfs_svc_add.rc != 0 and 'already exists' not in nfs_svc_add.stderr
+      delegate_to: "{{ ipa_server }}"
+      become: false
+
+    - name: "Fetch the nfs keytab (on the IPA server)"
+      ansible.builtin.command: "/usr/sbin/ipa-getkeytab -s {{ ipa_server }} -p {{ nfs_krb5_principal }} -k /tmp/{{ inventory_hostname }}-nfs.keytab"
+      delegate_to: "{{ ipa_server }}"
+      become: false
+      changed_when: true
+
+    - name: "Drop the admin ticket on the IPA server"
+      ansible.builtin.command: kdestroy
+      delegate_to: "{{ ipa_server }}"
+      become: false
+      changed_when: true
+
+    - name: "Pull the nfs keytab to the control node"
+      ansible.builtin.fetch:
+        src: "/tmp/{{ inventory_hostname }}-nfs.keytab"
+        dest: "/tmp/{{ inventory_hostname }}-nfs.keytab"
+        flat: true
+      delegate_to: "{{ ipa_server }}"
+      become: false
+
+    - name: "Copy the nfs keytab to the host"
+      ansible.builtin.copy:
+        src: "/tmp/{{ inventory_hostname }}-nfs.keytab"
+        dest: "/tmp/{{ inventory_hostname }}-nfs.keytab"
+        mode: "0600"
+        owner: root
+        group: wheel
+
+    - name: "Merge the nfs key into the existing /etc/krb5.keytab (preserve host princ)"
+      ansible.builtin.shell: |
+        printf 'rkt {{ nfs_krb5_keytab }}\nrkt /tmp/{{ inventory_hostname }}-nfs.keytab\nwkt {{ nfs_krb5_keytab }}\nquit\n' | ktutil
+      args:
+        executable: /bin/sh
+      notify: restart gssd
+
+    - name: "Verify the nfs principal is now in the keytab"
+      ansible.builtin.command: "klist -k {{ nfs_krb5_keytab }}"
+      register: nfs_keytab_verify
+      changed_when: false
+      failed_when: "nfs_krb5_principal not in nfs_keytab_verify.stdout"
+
+  always:
+    - name: "Clean up IPA server temp keytab"
+      ansible.builtin.file:
+        path: "/tmp/{{ inventory_hostname }}-nfs.keytab"
+        state: absent
+      delegate_to: "{{ ipa_server }}"
+      become: false
+
+    - name: "Clean up controller temp keytab"
+      ansible.builtin.file:
+        path: "/tmp/{{ inventory_hostname }}-nfs.keytab"
+        state: absent
+      delegate_to: localhost
+
+    - name: "Clean up host temp keytab"
+      ansible.builtin.file:
+        path: "/tmp/{{ inventory_hostname }}-nfs.keytab"
+        state: absent
+
+# ---------------------------------------------------------------------------
+# /etc/exports (backported + krb5 sec flavors)
+# ---------------------------------------------------------------------------
+- name: "Template /etc/exports"
+  ansible.builtin.template:
+    src: exports.j2
+    dest: /etc/exports
+    mode: "0644"
+    owner: root
+    group: wheel
+    backup: true
+  notify:
+    - reload mountd

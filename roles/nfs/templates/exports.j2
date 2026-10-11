@@ -1,0 +1,12 @@
+# ANSIBLE-MANAGED (roles/nfs). Do not edit by hand -- change the nfs_exports list
+# in inventory/group_vars/storage.yml. Backported from the hand-maintained file.
+#
+# sec flavors: 'sys' is KEPT so the existing Linux/k8s clients (numeric NFSv4
+# idmapping, vfs.nfs.enable_uidtostring=1) keep working untouched; 'krb5' et al.
+# are added so IPA-authenticated clients (e.g. macOS with a Kerberos ticket) map
+# to their IPA user by principal instead of raw UID.
+{% for e in nfs_exports %}
+{{ "%-19s"|format(e.path) }} {{ e.opts }}{% if nfs_krb5_enabled and (e.krb5 | default(true)) %} -sec={{ nfs_exports_sec }}{% endif %}
+
+{% endfor %}
+V4: {{ nfs_v4_root }} -sec={{ nfs_exports_sec if nfs_krb5_enabled else 'sys' }}

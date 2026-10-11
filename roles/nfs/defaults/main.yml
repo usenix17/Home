@@ -24,3 +24,24 @@ nfs_sysctls:
   vfs.nfs.enable_uidtostring: "1"
   vfs.nfsd.nfs_privport: "0"
   vfs.nfsd.server_min_nfsvers: "3"
+
+# --- Kerberized NFSv4 (sec=krb5) via FreeIPA ---------------------------------
+# Adds GSS/krb5 so IPA-authenticated clients map to their IPA user by Kerberos
+# principal (UIDs irrelevant), WITHOUT disturbing the numeric-idmap sys clients
+# (sec=sys stays in the flavor list). Needs gssd + nfsuserd + the nfs/<host>
+# service keytab merged into /etc/krb5.keytab.
+nfs_krb5_enabled: true
+nfs_nfsuserd_domain: "{{ ipa_domain }}"            # starnix.net (group_vars/all/ipa.yml)
+nfs_krb5_principal: "nfs/{{ inventory_hostname }}"  # nfs/mimir.starnix.net
+nfs_krb5_keytab: /etc/krb5.keytab                   # host enrollment keytab (merge into)
+nfs_exports_sec: "sys:krb5:krb5i:krb5p"
+nfs_v4_root: "/"
+
+# One-time: create the IPA service principal + merge its keytab into the host's
+# /etc/krb5.keytab (idempotent -- skipped once the principal is present). The IPA
+# admin ops run on {{ ipa_server }} via delegate_to (kinit admin fed by stdin), so
+# this works from any control node. Set false to skip and do it by hand.
+nfs_krb5_fetch_keytab: true
+
+# Exports are host-specific -- define nfs_exports in inventory/group_vars/storage.yml.
+nfs_exports: []
