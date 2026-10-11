@@ -1,10 +1,13 @@
 ---
 # idmap + gss daemons first, then mountd reloads the export table. mountd reload
 # (SIGHUP) re-reads /etc/exports -- including sec= flavors and the V4: root -- into
-# the kernel export table without interrupting in-flight NFS. nfsd does NOT re-read
-# exports and needs no restart for krb5 (it consults the running gssd on demand),
-# so the export change deliberately notifies only `reload mountd`. The `restart
-# nfsd` handler is kept for manual use but is intentionally not wired up.
+# the kernel export table without interrupting in-flight NFS, so export changes
+# notify only `reload mountd`. CAVEAT (learned 2026-10-10): nfsd registers its GSS
+# service name (rpc_gss_set_svc_name, nfs@<host>) ONCE at startup, so enabling
+# krb5 for the FIRST time on a running server needs one manual `service nfsd
+# restart` AFTER gssd + keytab exist, or every sec=krb5 mount gets "access denied"
+# while sec=sys works. Boot order is safe (rc.d/nfsd requires gssd). The `restart
+# nfsd` handler is kept for that manual case; it is intentionally not notified.
 
 - name: restart nfsuserd
   ansible.builtin.service:
