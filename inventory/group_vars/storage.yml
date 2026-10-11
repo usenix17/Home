@@ -36,4 +36,3 @@ nfs_exports:
   - { path: "/mnt/Store/Videos", opts: '-alldirs -maproot="root":"wheel"' }
   - { path: "/mnt/Backup",       opts: '-alldirs -maproot="root":"wheel"' }
   - { path: "/mnt/Comet",        opts: '-alldirs -maproot="root":"wheel"' }
-  - { path: "/mnt/tank2",        opts: '-alldirs -maproot="root":"wheel"' }
