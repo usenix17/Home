@@ -13,15 +13,27 @@ zfs_scrub_enable: true
 zfs_scrub_threshold_days: 14
 
 # sanoid: automatic ZFS snapshots + pruning. Data pools only -- zroot is covered
-# by boot environments. Applied recursively so child datasets (jails, media,
-# etc.) are snapshotted too.
+# by boot environments. Each dataset picks a retention template.
+#
+# Backup holds the borgwarehouse borg repos, which constantly rewrite segments,
+# so every snapshot pins deleted segments. Recursive long-retention snapshots
+# accumulated 2.33T of churn and filled the pool (2026-10-17), blocking backups.
+# It now uses the short `backup` template (7 daily snaps, no hourly/monthly) for
+# a rollback/ransomware window without the bloat, and recursive=false so the
+# legacy TrueNAS .system child datasets are not re-snapshotted.
 zfs_sanoid_enable: true
 zfs_sanoid_datasets:
-  - Backup
-  - Store
-  - Comet
-zfs_sanoid_retention:
-  hourly: 24
-  daily: 30
-  monthly: 3
-  yearly: 0
+  - { name: Store,  template: production, recursive: true }
+  - { name: Comet,  template: production, recursive: true }
+  - { name: Backup, template: backup,     recursive: false }
+zfs_sanoid_templates:
+  production:
+    hourly: 24
+    daily: 30
+    monthly: 3
+    yearly: 0
+  backup:
+    hourly: 0
+    daily: 7
+    monthly: 0
+    yearly: 0
