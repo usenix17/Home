@@ -2,7 +2,6 @@
 cloud_root_pass: !CorrectHorseBatteryStaple
 pvh_root_pass: CorrectHorseBatteryStaple
 app1password: qwertyuiop
-vendor_api_token: TF1DaAFxfeJ9zcVdE
 
 # mimir jails (storage group). Put the real values in an ansible-vault encrypted
 # file for the storage group, e.g. inventory/group_vars/storage.yml.
