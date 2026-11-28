@@ -7,7 +7,7 @@
 # Copy those strings into the variables below. `claim_url` should be
 # `https://app.netdata.cloud`. Read more:
 # https://learn.netdata.cloud/docs/agent/claim
-claim_token: "***REMOVED*** "
+claim_token: "{{ vault_netdata_claim_token }}"
 claim_rooms: "fc064564-bcca-48c3-8d5e-e11796227312" 
 claim_url: "https://app.netdata.cloud"
 
