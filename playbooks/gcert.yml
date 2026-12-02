@@ -1,0 +1,24 @@
+---
+# gcert: workstations get a local copy; FreeBSD and Debian hosts run the
+# shared copy at /kronos/bin/gcert (mimir:/mnt/Store/bin), kept in sync
+# from this repo by the second play.
+
+- name: "Install gcert on workstations"
+  hosts: "desktops:macs"
+  become: true
+  roles:
+    - role: gcert
+      tags: gcert
+
+- name: "Publish gcert to the shared /kronos/bin on mimir"
+  hosts: storage
+  become: true
+  tags: gcert
+  tasks:
+    - name: "Deploy gcert to /mnt/Store/bin"
+      ansible.builtin.copy:
+        src: ../roles/gcert/files/gcert
+        dest: /mnt/Store/bin/gcert
+        owner: "0"
+        group: "0"
+        mode: "0755"

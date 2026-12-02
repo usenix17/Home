@@ -314,16 +314,6 @@
       - zramswap
   tags: ["never", "pacman"]
 
-# gcert: sign ~/.ssh/<key>-cert.pub via Vault's ssh-client-signer
-# after an Authentik OIDC login. Needs vault + jq (package list above).
-- name: "Deploy gcert (Vault SSH certificate helper)"
-  ansible.builtin.copy:
-    src: gcert
-    dest: /usr/local/bin/gcert
-    owner: root
-    group: root
-    mode: "0755"
-
 - name: "Deploy kernel-purge script"
   ansible.builtin.copy:
     dest: /usr/local/bin/kernel-purge

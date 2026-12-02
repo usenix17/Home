@@ -1,0 +1,21 @@
+---
+# Install gcert (Vault/OpenBao SSH certificate helper, POSIX sh) on
+# workstations. The script bootstraps OpenBao itself on first run, via
+# brew/pkg/pacman or a sha256-pinned .deb, so no CLI is installed here.
+# Group 0 is root on Linux and wheel on macOS/FreeBSD.
+
+- name: "Ensure /usr/local/bin exists"
+  ansible.builtin.file:
+    path: /usr/local/bin
+    state: directory
+    owner: "0"
+    group: "0"
+    mode: "0755"
+
+- name: "Deploy gcert"
+  ansible.builtin.copy:
+    src: gcert
+    dest: /usr/local/bin/gcert
+    owner: "0"
+    group: "0"
+    mode: "0755"
