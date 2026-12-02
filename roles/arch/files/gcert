@@ -1,0 +1,265 @@
+#!/bin/bash
+set -euo pipefail
+
+# --- Configuration ---
+export PATH="$PATH:/usr/local/bin"
+export VAULT_ADDR="${VAULT_ADDR:-https://vault.starnix.net}"
+
+# Vault Backend Names
+VAULT_OIDC_ROLE="authentik-admin"
+SSH_PATH="ssh-client-signer"
+ROLE_USER="default-user"
+ROLE_ROOT="root-role"
+
+# Minimum remaining token TTL (seconds) to reuse an existing session.
+# Signing is instant, so a small buffer avoids needless interactive re-logins.
+MIN_TOKEN_TTL=60
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+log_info()    { echo -e "${BLUE}[info]${NC} $1"; }
+log_success() { echo -e "${GREEN}[success]${NC} $1"; }
+log_warning() { echo -e "${YELLOW}[warning]${NC} $1"; }
+log_error()   { echo -e "${RED}[error]${NC} $1" >&2; }
+
+show_usage() {
+    cat <<EOF
+Usage: $0 [--force] [command|principal] [ttl]
+
+Commands:
+  ca            Show SSH CA public key (to install on servers)
+  list          List available SSH roles in Vault
+  help          Show this help
+
+Flags:
+  -f, --force   Force a fresh Vault OIDC login (ignore any existing token)
+                and re-issue the certificate even if a valid one exists.
+                Also usable as a bare word:  gcert force root 4h
+
+Certificate generation:
+  principal     SSH username (default: $(whoami))
+  ttl           Validity (default: 8h, or 1h for root)
+
+Examples:
+  gcert                # Sign for $(whoami)
+  gcert root           # Sign for root (uses $ROLE_ROOT)
+  gcert ubuntu 2h      # Sign for ubuntu, 2h validity
+  gcert --force        # Re-auth then sign for $(whoami)
+  gcert force root 4h  # Re-auth then sign for root, 4h validity
+EOF
+}
+
+# --- Vault helpers ---
+
+# Reachable if vault status returns 0 (unsealed) or 2 (sealed). rc 1 == unreachable.
+check_vault_reachable() {
+    local rc=0
+    vault status &>/dev/null || rc=$?
+    if [[ "$rc" -ne 0 && "$rc" -ne 2 ]]; then
+        log_error "Cannot reach Vault at $VAULT_ADDR (status rc=$rc)."
+        log_error "Check VPN/network/DNS, or export VAULT_ADDR to the correct endpoint."
+        exit 1
+    fi
+}
+
+check_vault_auth() {
+    local ttl
+    ttl="$(vault token lookup -format=json 2>/dev/null | jq -r '.data.ttl // 0')" || return 1
+    [[ "$ttl" =~ ^[0-9]+$ ]] || return 1
+    (( ttl > MIN_TOKEN_TTL ))
+}
+
+do_oidc_login() {
+    if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" && -z "${BROWSER:-}" ]]; then
+        log_warning "No graphical browser detected (headless/SSH)."
+        log_warning "Vault will print a login URL -- open it on any device to finish."
+    fi
+    log_info "Authenticating via Authentik OIDC (role: $VAULT_OIDC_ROLE)..."
+    if ! vault login -method=oidc role="$VAULT_OIDC_ROLE"; then
+        log_error "Vault OIDC login failed."
+        log_error "Verify VAULT_ADDR ($VAULT_ADDR) and that role '$VAULT_OIDC_ROLE' exists."
+        exit 1
+    fi
+}
+
+# vault_login <force>
+vault_login() {
+    local force="$1"
+    if [[ "$force" == "true" ]]; then
+        log_info "Force requested: starting a fresh login."
+        do_oidc_login
+        return
+    fi
+    if check_vault_auth; then
+        log_info "Reusing existing valid Vault token."
+        return 0
+    fi
+    do_oidc_login
+}
+
+get_ca_cert() {
+    log_info "Retrieving SSH CA public key..."
+    vault read -field=public_key "${SSH_PATH}/config/ca"
+}
+
+list_ssh_roles() {
+    log_info "Available SSH roles:"
+    vault list "${SSH_PATH}/roles"
+}
+
+# --- Key / cert helpers ---
+
+detect_private_key() {
+    local key
+    for key in "$HOME/.ssh/id_ed25519" "$HOME/.ssh/id_rsa" "$HOME/.ssh/id_ecdsa"; do
+        if [[ -f "$key" ]]; then
+            echo "$key"
+            return 0
+        fi
+    done
+    log_error "No SSH private key found. Generate one: ssh-keygen -t ed25519"
+    exit 1
+}
+
+# sign_certificate <principal> <private_key> <role> <ttl> <cert_out>
+# Writes to a temp file and only replaces the existing cert once the new one
+# is validated, so a failed sign never destroys a working certificate.
+sign_certificate() {
+    local principal="$1" private_key="$2" role="$3" ttl="$4" cert_out="$5"
+    local tmp err
+
+    log_info "Requesting $ttl cert for '$principal' using role '$role'..."
+
+    tmp="$(mktemp "${cert_out}.XXXXXX")"
+    # stdout (signed key) -> tmp ; stderr (errors) -> captured in $err
+    if ! err="$(vault write -field=signed_key "${SSH_PATH}/sign/${role}" \
+            public_key=@"${private_key}.pub" \
+            valid_principals="$principal" \
+            ttl="$ttl" 2>&1 1>"$tmp")"; then
+        rm -f "$tmp"
+        log_error "Vault signing request failed:"
+        [[ -n "$err" ]] && echo "$err" >&2
+        return 1
+    fi
+
+    if [[ ! -s "$tmp" ]] || ! ssh-keygen -Lf "$tmp" &>/dev/null; then
+        rm -f "$tmp"
+        log_error "Vault returned an empty or invalid certificate."
+        return 1
+    fi
+
+    chmod 0600 "$tmp"
+    mv -f "$tmp" "$cert_out"
+    return 0
+}
+
+print_cert_summary() {
+    local cert="$1" principal="$2" details principals
+    if ! details="$(ssh-keygen -Lf "$cert" 2>/dev/null)"; then
+        log_warning "Could not read certificate details from $cert"
+        return 0
+    fi
+    grep -E 'Valid:' <<<"$details" || true
+    principals="$(awk '/Principals:/{f=1;next} /Critical Options:|Extensions:/{f=0} f{gsub(/^[ \t]+/,"");print}' <<<"$details")"
+    echo "Principals:"
+    awk '{print "  - "$0}' <<<"$principals"
+    if ! grep -qxF "$principal" <<<"$principals"; then
+        log_warning "Requested principal '$principal' not present in the issued certificate."
+    fi
+}
+
+# --- Main ---
+
+main() {
+    local force="false"
+    local -a positional=()
+    local arg
+    for arg in "$@"; do
+        case "$arg" in
+            -f|--force|force) force="true" ;;
+            *) positional+=("$arg") ;;
+        esac
+    done
+    set -- ${positional[@]+"${positional[@]}"}
+
+    case "${1:-}" in
+        ca)            check_vault_reachable; get_ca_cert; exit 0 ;;
+        list)          check_vault_reachable; vault_login "$force"; list_ssh_roles; exit 0 ;;
+        help|-h|--help) show_usage; exit 0 ;;
+    esac
+
+    # 1. Principal and TTL
+    local principal="${1:-$(whoami)}"
+    local ttl="${2:-}"
+
+    # 2. Role selection
+    local role="$ROLE_USER"
+    if [[ "$principal" == "root" ]]; then
+        log_warning "ROOT access requested. Switching to $ROLE_ROOT."
+        role="$ROLE_ROOT"
+        ttl="${ttl:-1h}"
+    else
+        ttl="${ttl:-8h}"
+    fi
+
+    # 3. Files
+    local private_key cert_path
+    private_key="$(detect_private_key)"
+    cert_path="${private_key}-cert.pub"
+
+    if [[ ! -f "${private_key}.pub" ]]; then
+        log_info "Public key missing; deriving ${private_key}.pub"
+        ssh-keygen -y -f "$private_key" > "${private_key}.pub"
+    fi
+
+    # 4. Authenticate + sign (retry once on failure with a fresh login)
+    check_vault_reachable
+    vault_login "$force"
+
+    if ! sign_certificate "$principal" "$private_key" "$role" "$ttl" "$cert_path"; then
+        if [[ "$force" == "true" ]]; then
+            log_error "Signing failed after a forced login. See error above."
+            exit 1
+        fi
+        log_warning "Signing failed; re-authenticating and retrying once..."
+        do_oidc_login
+        if ! sign_certificate "$principal" "$private_key" "$role" "$ttl" "$cert_path"; then
+            log_error "Signing still failed after re-authentication."
+            exit 1
+        fi
+    fi
+
+    # 5. SSH agent
+    # ssh-add must be given the PRIVATE KEY; it then automatically attaches the
+    # matching "<key>-cert.pub". Passing the cert file itself fails with
+    # "invalid format", which silently leaves the cert out of the agent.
+    if [[ -n "${SSH_AUTH_SOCK:-}" ]]; then
+        ssh-add -d "$private_key" 2>/dev/null || true
+        ssh-add "$private_key" </dev/null 2>/dev/null || true
+        # Confirm THIS certificate's key blob actually landed in the agent.
+        local cert_blob
+        cert_blob="$(awk '{print $2}' "$cert_path")"
+        if [[ -n "$cert_blob" ]] && ssh-add -L 2>/dev/null | grep -qF "$cert_blob"; then
+            log_success "Added key + certificate to SSH agent"
+        else
+            log_warning "Could not load the certificate into the SSH agent."
+            log_warning "Add it manually:  ssh-add \"$private_key\""
+        fi
+    fi
+
+    log_success "Certificate created: $cert_path"
+    echo "------------------------------------------------"
+    print_cert_summary "$cert_path" "$principal"
+}
+
+# Dependencies check
+for cmd in vault jq ssh-keygen mktemp; do
+    command -v "$cmd" >/dev/null 2>&1 || { log_error "$cmd is required but not installed."; exit 1; }
+done
+
+main "$@"
