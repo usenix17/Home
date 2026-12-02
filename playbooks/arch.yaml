@@ -5,4 +5,5 @@
   roles:
     - role: "arch"
     - role: "netdata"
+    - role: "gcert"
 
