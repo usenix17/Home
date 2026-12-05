@@ -35,7 +35,7 @@
 
 - name: "Allow only mimir's key, only from mimir's Nebula address"
   ansible.builtin.copy:
-    content: >-
+    content: >
       from="{{ offsite_backup_source_ip }}",restrict
       {{ offsite_backup_ssh_public_key }}
     dest: "/home/{{ offsite_backup_target_user }}/.ssh/authorized_keys"
