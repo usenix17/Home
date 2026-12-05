@@ -76,7 +76,7 @@ test_init_writes_cas0_then_inits() {
   assert_eq "$(cat "$T/put_stdin")" "$(cat "$T/ssh_stdin_init")" \
     "disk initialised with the stored key"
   assert_contains "$(cat "$CALLS")" \
-    "bao kv patch -mount=secret offsite/fuzzy/geli metadata_b64=-" "metadata"
+    "bao kv patch -method=rw -mount=secret offsite/fuzzy/geli metadata_b64=-" "metadata (rw: no patch capability needed)"
   assert_eq "TUVUQQ==" "$(cat "$T/patch_stdin")" "metadata stored"
   assert_not_contains "$out" "$(cat "$T/put_stdin")" "key never printed"
   assert_contains "$out" "password manager" "reminder"

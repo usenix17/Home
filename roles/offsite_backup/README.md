@@ -71,7 +71,7 @@ Run the script tests with `sh roles/offsite_backup/tests/run.sh`.
    existing policy doesn't cover the path):
    ```hcl
    path "secret/data/offsite/fuzzy/geli" {
-     capabilities = ["create", "read", "update", "patch"]
+     capabilities = ["create", "read", "update"]
    }
    ```
 
@@ -96,7 +96,7 @@ ansible-playbook playbooks/syslog.yaml --limit fuzzy.starnix.net
    bao kv get -mount=secret -field=key_b64 offsite/fuzzy/geli \
      | ssh sasha@fuzzy.starnix.net sudo -n /usr/local/sbin/offsite-ctl init
    ssh sasha@fuzzy.starnix.net sudo -n /usr/local/sbin/offsite-ctl metadata \
-     | bao kv patch -mount=secret offsite/fuzzy/geli metadata_b64=-
+     | bao kv patch -method=rw -mount=secret offsite/fuzzy/geli metadata_b64=-
    ```
    If a half-finished `geli init` left metadata on the partition,
    `offsite-ctl init` refuses (exit 6). Clear it on fuzzy with

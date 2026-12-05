@@ -62,7 +62,7 @@ do_init() {
   meta=$(remote metadata < /dev/null) || meta=
   [ -n "$meta" ] || die 5 "could not read GELI metadata backup from $host"
   printf '%s\n' "$meta" \
-    | bao kv patch -mount="$mount" "$kvpath" metadata_b64=- > /dev/null \
+    | bao kv patch -method=rw -mount="$mount" "$kvpath" metadata_b64=- > /dev/null \
     || die 5 "could not store GELI metadata backup in OpenBao"
   printf 'fuzzy initialised and unlocked.\n'
   printf 'Copy key_b64 into your password manager:\n'
