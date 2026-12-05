@@ -1,0 +1,100 @@
+---
+# mimir: nightly push of Store to fuzzy. No task here may run zfs or zpool:
+# mimir's pools and datasets must not change (spec anti-goal). mimir holds
+# no OpenBao credential; it can't unlock fuzzy, only fail loudly.
+
+- name: "Install packages"
+  community.general.pkgng:
+    name:
+      - jq
+      - sanoid
+      - curl
+      - mbuffer
+    state: present
+
+- name: "Create offsite-backup directories"
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: wheel
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "/usr/local/etc/offsite-backup", mode: "0700" }
+    - { path: "/usr/local/libexec/offsite-backup", mode: "0755" }
+    - { path: "{{ offsite_backup_state_dir }}", mode: "0700" }
+
+- name: "Install the mimir -> fuzzy SSH private key"
+  ansible.builtin.copy:
+    content: "{{ offsite_backup_ssh_private_key | trim }}\n"
+    dest: "{{ offsite_backup_ssh_key }}"
+    owner: root
+    group: wheel
+    mode: "0400"
+  no_log: true
+
+- name: "Read fuzzy's SSH host key"
+  ansible.builtin.slurp:
+    src: /etc/ssh/ssh_host_ed25519_key.pub
+  delegate_to: "{{ offsite_backup_target_host }}"
+  become: false
+  register: offsite_backup_fuzzy_hostkey
+  when: not (offsite_backup_skip_known_hosts | default(false))
+
+- name: "Pin fuzzy's SSH host key"
+  ansible.builtin.copy:
+    content: >-
+      {{ offsite_backup_target_host }}
+      {{ (offsite_backup_fuzzy_hostkey.content | b64decode).split()[:2] | join(' ') }}
+    dest: "{{ offsite_backup_known_hosts }}"
+    owner: root
+    group: wheel
+    mode: "0644"
+  when: not (offsite_backup_skip_known_hosts | default(false))
+
+- name: "Write offsite-backup.conf"
+  ansible.builtin.template:
+    src: offsite-backup.conf.j2
+    dest: /usr/local/etc/offsite-backup/offsite-backup.conf
+    owner: root
+    group: wheel
+    mode: "0600"
+
+- name: "Write the Discord webhook curl config"
+  ansible.builtin.template:
+    src: discord.curlrc.j2
+    dest: "{{ offsite_backup_curlrc }}"
+    owner: root
+    group: wheel
+    mode: "0400"
+  no_log: true
+
+- name: "Install offsite-lib.sh"
+  ansible.builtin.copy:
+    src: offsite-lib.sh
+    dest: /usr/local/libexec/offsite-backup/offsite-lib.sh
+    owner: root
+    group: wheel
+    mode: "0644"
+
+- name: "Install offsite-backup and offsite-stale"
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/usr/local/sbin/{{ item }}"
+    owner: root
+    group: wheel
+    mode: "0755"
+  loop:
+    - offsite-backup
+    - offsite-stale
+
+- name: "Schedule offsite-backup and offsite-stale"
+  ansible.builtin.cron:
+    name: "{{ item.name }}"
+    user: root
+    minute: "{{ item.minute }}"
+    hour: "{{ item.hour }}"
+    job: "/usr/local/sbin/{{ item.name }}"
+  loop:
+    - { name: "offsite-backup", minute: "30", hour: "0" }
+    - { name: "offsite-stale", minute: "0", hour: "9" }

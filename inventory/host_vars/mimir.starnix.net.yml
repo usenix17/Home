@@ -1,0 +1,11 @@
+---
+# Secrets for roles/offsite_backup (source side). Fill in at bring-up with
+# inline vault strings, as in host_vars/beastyboi.starnix.net.yml:
+#
+#   ansible-vault encrypt_string --stdin-name vault_offsite_backup_discord_webhook
+#   ansible-vault encrypt_string --stdin-name vault_offsite_backup_ssh_private_key < /tmp/offsite_key
+#
+# vault_offsite_backup_discord_webhook: !vault |
+#   ...
+# vault_offsite_backup_ssh_private_key: !vault |
+#   ...
