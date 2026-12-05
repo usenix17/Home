@@ -1,0 +1,5 @@
+# {{ ansible_managed }}
+# Admin needs a password; only the offsite-ctl helper is passwordless.
+# sudoers is last-match-wins, so the NOPASSWD rule must come last.
+%wheel ALL=(ALL) ALL
+{{ offsite_backup_operator }} ALL=(root) NOPASSWD: /usr/local/sbin/offsite-ctl

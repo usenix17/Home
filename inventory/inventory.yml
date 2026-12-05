@@ -51,6 +51,13 @@ all:
       hosts:
         mimir.starnix.net:
 
+    # Offsite backup target (old Mac Mini at another site, Nebula only).
+    # Deliberately not in `freebsd`; see group_vars/offsite.yml and
+    # roles/offsite_backup.
+    offsite:
+      hosts:
+        fuzzy.starnix.net:
+
     # Hosts running Bastille (jails and/or bhyve VMs). The bastille role's
     # VNET-template checksum-offload fix (tag: bastille_vnet_csum) targets these.
     bastille:

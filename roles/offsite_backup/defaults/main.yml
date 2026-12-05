@@ -1,0 +1,38 @@
+---
+# Offsite backup of mimir's Store pool to fuzzy (GELI-encrypted, unlocked
+# only by hand). Design: docs/superpowers/specs/2026-12-05-offsite-backup-design.md
+#
+# Set per play: "target" (fuzzy) or "source" (mimir).
+# offsite_backup_side: target
+
+offsite_backup_source: "Store"
+offsite_backup_source_ip: "100.69.0.48"
+offsite_backup_target_host: "fuzzy.starnix.net"
+offsite_backup_target_user: "offsite"
+offsite_backup_target_pool: "offsite"
+offsite_backup_target_dataset: "offsite/Store"
+offsite_backup_operator: "sasha"
+
+# fuzzy-side sanoid retention (pruning only; snapshots come from mimir).
+offsite_backup_retention:
+  hourly: 24
+  daily: 30
+  monthly: 12
+  yearly: 0
+
+# mimir-side paths and thresholds (rendered into offsite-backup.conf).
+offsite_backup_ssh_key: "/usr/local/etc/offsite-backup/id_ed25519"
+offsite_backup_known_hosts: "/usr/local/etc/offsite-backup/known_hosts"
+offsite_backup_curlrc: "/usr/local/etc/offsite-backup/discord.curlrc"
+offsite_backup_state_dir: "/var/db/offsite-backup"
+offsite_backup_lockfile: "/var/run/offsite-backup.lock"
+offsite_backup_stale_hours: 72
+offsite_backup_stale_running_hours: 168
+# Optional syncoid --target-bwlimit value (e.g. "20m"); empty = no limit.
+offsite_backup_bwlimit: ""
+
+# Secrets: provide via ansible-vault in inventory/host_vars/mimir.starnix.net.yml.
+offsite_backup_discord_webhook: "{{ vault_offsite_backup_discord_webhook }}"
+offsite_backup_ssh_private_key: "{{ vault_offsite_backup_ssh_private_key }}"
+# Public half of the mimir -> fuzzy key; set in inventory/group_vars/offsite.yml.
+offsite_backup_ssh_public_key: ""

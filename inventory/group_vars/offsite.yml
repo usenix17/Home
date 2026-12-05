@@ -1,0 +1,12 @@
+---
+# Group vars for `offsite` (fuzzy.starnix.net, the offsite backup target).
+# fuzzy is not in the fleet `freebsd` group, so it needs its own
+# interpreter vars. sasha's password on fuzzy is the fleet become password.
+ansible_python_interpreter: "/usr/local/bin/python3"
+ansible_shell_executable: "/bin/sh"
+ansible_user: "sasha"
+ansible_become_pass: "{{ become_pass }}"
+
+# Public half of mimir's offsite key (private half is vaulted in
+# host_vars/mimir.starnix.net.yml). Fill in at bring-up; see the role README.
+offsite_backup_ssh_public_key: ""

@@ -1,0 +1,11 @@
+---
+
+- name: "Check which side of the offsite backup this play configures"
+  ansible.builtin.assert:
+    that:
+      - offsite_backup_side is defined
+      - offsite_backup_side in ['source', 'target']
+    fail_msg: "Set offsite_backup_side to 'source' (mimir) or 'target' (fuzzy)."
+
+- name: "Configure offsite backup side: {{ offsite_backup_side }}"
+  ansible.builtin.include_tasks: "{{ offsite_backup_side }}.yml"
