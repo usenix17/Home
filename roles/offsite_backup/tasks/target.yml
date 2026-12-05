@@ -112,6 +112,7 @@
   ansible.builtin.command: sysrc -n -i geli_devices
   register: offsite_backup_geli_devices
   changed_when: false
+  check_mode: false
 
 - name: "Assert nothing attaches GELI at boot"
   ansible.builtin.assert:
