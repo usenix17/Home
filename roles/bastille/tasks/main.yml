@@ -62,6 +62,32 @@
   when: bastille_vnet_template.stat.exists
   tags: ["bastille_vnet_csum"]
 
+# The rc.conf flags above have been seen lost at runtime (graylog/minio on
+# mimir, 2026-12-05: TXCSUM back on, Graylog LDAP to ipa9 dead). A jail.conf
+# exec.poststart runs after the jail's /etc/rc, so it re-asserts the flags on
+# every start. "|| true": a failing poststart would abort the jail start.
+# Covers existing VNET jails; re-run after creating a new one.
+- name: "Find VNET jail configs"
+  ansible.builtin.find:
+    paths: "{{ bastille_prefix }}/jails"
+    patterns: "jail.conf"
+    recurse: true
+    depth: 2
+    contains: '^\s*vnet;'
+  register: bastille_vnet_jails
+  tags: ["bastille_vnet_csum"]
+
+- name: "VNET jails: re-assert checksum offload off after each start"
+  ansible.builtin.lineinfile:
+    path: "{{ item.path }}"
+    regexp: '^\s*exec\.poststart \+= "jexec .* ifconfig vnet0 -txcsum'
+    line: '  exec.poststart += "jexec {{ item.path | dirname | basename }} ifconfig vnet0 -txcsum -txcsum6 -tso -lro || true";'
+    insertbefore: '^}'
+  loop: "{{ bastille_vnet_jails.files }}"
+  loop_control:
+    label: "{{ item.path | dirname | basename }}"
+  tags: ["bastille_vnet_csum"]
+
 # Without depth >= 2 the jail rulesets hide nothing (see defaults).
 - name: "Let devfs rulesets follow nested includes"
   ansible.posix.sysctl:
