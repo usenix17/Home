@@ -46,7 +46,8 @@ Run the script tests with `sh roles/offsite_backup/tests/run.sh`.
    root runs it) and the `/usr/local/etc/rc.d/dnclient` script, which has
    no rcvar and so runs at every boot. Start it with
    `service dnclient start </dev/null >/dev/null 2>&1`: started from an
-   SSH session with stdio attached, it dies with the session. Reboot once
+   SSH session with stdio attached, the process stays up but its
+   tunnel stopped passing traffic once the session closed. Reboot once
    and check that `defined1` comes up. Then create a DNS record so
    `fuzzy.starnix.net` resolves to fuzzy's Nebula address.
 5. Partition the 16 TB drive. Check the device name with
