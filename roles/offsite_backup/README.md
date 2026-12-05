@@ -1,0 +1,156 @@
+# offsite_backup
+
+Nightly ZFS replication of mimir's `Store` pool to **fuzzy**, an old Mac
+Mini at another site with a 16 TB USB drive. The drive is GELI-encrypted.
+Its key lives only in OpenBao (`secret/offsite/fuzzy/geli`) and in sasha's
+password manager.
+
+- **Unlocking is always manual.** sasha runs `offsite-unlock`. fuzzy then
+  stays unlocked until it reboots or is locked again.
+- **Backups are automatic.** mimir runs `offsite-backup` at 00:30. If fuzzy
+  is locked or unreachable, it posts to Discord, logs an `err` to syslog
+  (Graylog) and exits non-zero.
+- `offsite-stale` (09:00) alerts if no backup has succeeded in 72 hours.
+- mimir holds no OpenBao credential and has no root on fuzzy.
+
+Design: `docs/superpowers/specs/2026-12-05-offsite-backup-design.md`.
+
+| Script | Runs on | As | Purpose |
+|---|---|---|---|
+| `offsite-unlock` | sasha's workstation | sasha | `unlock`, `lock`, `status`, `init` |
+| `offsite-ctl` | fuzzy | root via `sudo -n` | GELI attach/detach, pool import/export |
+| `offsite-prune` | fuzzy | root cron 12:00 | sanoid retention while unlocked and idle |
+| `offsite-backup` | mimir | root cron 00:30 | preflight, syncoid, Discord alerts |
+| `offsite-stale` | mimir | root cron 09:00 | staleness alert |
+
+Run the script tests with `sh roles/offsite_backup/tests/run.sh`.
+
+## 1. Bootstrap fuzzy (by hand, on the home LAN)
+
+1. On the Mac Mini, while still in macOS (optional), run
+   `sudo pmset autorestart 1` so it powers back on after an outage.
+2. Install FreeBSD 15.1 on the internal disk with a ZFS root.
+3. As root:
+   ```sh
+   pkg install -y python3 sudo
+   pw useradd sasha -m -G wheel -s /bin/sh
+   passwd sasha        # use the fleet become password (become_pass)
+   install -d -o sasha -m 700 /home/sasha/.ssh
+   # paste sasha's ~/.ssh/id_rsa.pub into /home/sasha/.ssh/authorized_keys
+   ```
+4. Enroll in Nebula with `dnclient`, the same way mimir runs it. Then
+   create a DNS record so `fuzzy.starnix.net` resolves to fuzzy's Nebula
+   address.
+5. Partition the 16 TB drive. Check the device name with
+   `camcontrol devlist` first.
+   ```sh
+   gpart create -s gpt da0
+   gpart add -t freebsd-zfs -l offsite0 -a 1m da0
+   ls /dev/gpt/offsite0
+   ```
+
+## 2. One-time secrets
+
+1. The SSH key mimir uses to reach fuzzy (run on your workstation):
+   ```sh
+   ssh-keygen -t ed25519 -N '' -C offsite@mimir -f /tmp/offsite_key
+   ```
+   - Put the contents of `/tmp/offsite_key.pub` into
+     `offsite_backup_ssh_public_key` in `inventory/group_vars/offsite.yml`.
+   - Vault the private half into
+     `inventory/host_vars/mimir.starnix.net.yml`:
+     `ansible-vault encrypt_string --stdin-name vault_offsite_backup_ssh_private_key < /tmp/offsite_key`
+   - Remove the temporary files:
+     `shred -u /tmp/offsite_key /tmp/offsite_key.pub`.
+2. Create a webhook in the Discord channel for alerts, then vault it the same
+   way: `ansible-vault encrypt_string --stdin-name vault_offsite_backup_discord_webhook`.
+3. OpenBao: your own identity needs this policy (attach it if your
+   existing policy doesn't cover the path):
+   ```hcl
+   path "secret/data/offsite/fuzzy/geli" {
+     capabilities = ["create", "read", "update", "patch"]
+   }
+   ```
+
+## 3. Apply
+
+```sh
+ansible-playbook playbooks/offsite_backup.yml
+ansible-playbook playbooks/syslog.yaml --limit fuzzy.starnix.net
+```
+
+## 4. Initialise the drive and seed
+
+1. Run `bao login`, then `roles/offsite_backup/files/offsite-unlock init`.
+   This generates the key, stores it in OpenBao (refusing to overwrite an
+   existing one), initialises GELI, and creates the `offsite` pool with
+   `zfs allow` for the `offsite` user. It also stores the GELI metadata
+   backup in OpenBao.
+2. **Copy the key into your password manager now:**
+   `bao kv get -mount=secret -field=key_b64 offsite/fuzzy/geli`.
+3. Start the seed on mimir in tmux with `sudo /usr/local/sbin/offsite-backup`,
+   or wait for 00:30. On USB 2.0, expect about 2 days for about 5.2 TB.
+   Nightly runs that start in the meantime exit quietly, and the stale
+   check stays quiet for up to 7 days while a run is in progress.
+4. When it finishes, compare the dataset lists:
+   `zfs list -r -o name Store` on mimir and
+   `zfs list -r -o name offsite/Store` on fuzzy.
+5. Move fuzzy to its offsite location. The move cuts its power, so it comes
+   back locked: run `offsite-unlock` once it's back on Nebula. Nothing on
+   mimir changes.
+
+## 5. After any fuzzy reboot or power cut
+
+Discord gets `offsite backup FAILED ... fuzzy is LOCKED: run offsite-unlock`
+every night until you do this:
+
+```sh
+bao login
+roles/offsite_backup/files/offsite-unlock          # unlock + status
+roles/offsite_backup/files/offsite-unlock status
+```
+
+The next nightly run catches up and posts `offsite backup recovered`.
+
+## 6. Restore
+
+**Partial** (one dataset, mimir still alive). Unlock fuzzy, then on fuzzy:
+
+```sh
+sudo zfs list -t snapshot -r offsite/Store/Music | tail
+sudo zfs send -R offsite/Store/Music@<snap> \
+  | ssh sasha@mimir.starnix.net sudo zfs receive -u Vault/restore/Music
+```
+
+**Full** (mimir lost). Bring fuzzy home and plug it into the LAN of the new
+NAS.
+
+1. Unlock with `offsite-unlock` from any Nebula host. Without OpenBao, use
+   fuzzy's console instead: `sudo /usr/local/sbin/offsite-ctl unlock`, then
+   paste the key from the password manager, press Enter, then Ctrl-D. Don't
+   put the key on a command line, because it would land in shell history.
+2. On the new NAS, create a pool. Then from fuzzy:
+   `sudo zfs send -R offsite/Store@<latest> | ssh <new-nas> sudo zfs receive -u <pool>/Store`.
+
+The OpenBao entry also holds `metadata_b64`, the GELI metadata backup. If
+the drive's GELI metadata is ever damaged, decode it to a file and run
+`geli restore <file> gpt/offsite0`.
+
+This repo (with its git remote) carries the scripts, so a restore does not
+need mimir.
+
+## 7. fuzzy stolen
+
+Moving fuzzy cuts its power, so it arrives locked, and nothing will ever
+hand it the key. Revoke fuzzy's host in defined.net and delete its DNS
+record. Rotating the key is optional, since it only opens the stolen drive.
+
+## 8. Gap limit
+
+Incrementals need a snapshot that exists on both sides. mimir keeps 3
+monthly snapshots, so if fuzzy stays locked or offline for more than about
+90 days, the next run fails with a syncoid error (see
+`/var/db/offsite-backup/last_run.log` on mimir), and a full re-send is
+needed. Decide what to do with the old copy on fuzzy before you re-send;
+nothing automatic destroys it. syncoid bookmarks would lift this limit, but
+they would write to mimir's pools, so they are deliberately off.
