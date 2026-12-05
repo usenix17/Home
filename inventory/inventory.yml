@@ -65,6 +65,7 @@ all:
       hosts:
         mimir.starnix.net:
         beastyboi.starnix.net:
+        huginn.starnix.net:
 
     # Passive NSM tap appliance(s): ntopng + Suricata + Zeek + fluent-bit on
     # switch-mirror interfaces. Targeted by the nsm_sensor role.

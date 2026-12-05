@@ -1,0 +1,6 @@
+---
+# huginn = NSM tap appliance (see nsm_sensor role). It also hosts a Debian bhyve
+# VM (akvorado flow collector) via the bastille role + bastille-vm-plugin.
+# Unlike mimir (Store pool), huginn has only the zroot pool.
+bastille_zfs_zpool: "zroot"
+bastille_release: "15.1-RELEASE"
