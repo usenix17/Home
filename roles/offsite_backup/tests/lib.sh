@@ -1,4 +1,4 @@
-# shellcheck shell=sh
+# shellcheck shell=sh disable=SC2016
 # Test helpers for roles/offsite_backup. Sourced by run.sh in a subshell
 # per test; stubs in $T/bin shadow real commands via OFFSITE_PATH.
 
@@ -55,4 +55,35 @@ assert_file() {
 
 assert_no_file() {
   [ ! -e "$1" ] || _fail "$2" "file exists: $1"
+}
+
+# mimir_env: conf, state dir and common stubs for the mimir-side scripts.
+# Stubs: curl saves its JSON body to $T/post (fails if $T/discord_down),
+# lockf exits 75 if $T/busy, stat maps BSD `-f %m` to GNU `-c %Y`.
+mimir_env() {
+  mkdir -p "$T/state"
+  printf 'url = "https://discord.com/api/webhooks/x/y"\n' > "$T/curlrc"
+  cat > "$T/conf" <<CONF
+OB_SOURCE=Store
+OB_TARGET_HOST=fuzzy.starnix.net
+OB_TARGET_USER=offsite
+OB_TARGET_POOL=offsite
+OB_TARGET_DATASET=offsite/Store
+OB_SSH_KEY=$T/id_ed25519
+OB_KNOWN_HOSTS=$T/known_hosts
+OB_CURLRC=$T/curlrc
+OB_STATE_DIR=$T/state
+OB_LOCKFILE=$T/lock
+OB_STALE_HOURS=72
+OB_STALE_RUNNING_HOURS=168
+OB_BWLIMIT=
+CONF
+  OB_CONF="$T/conf"
+  OB_LIB="$ROLE/files/offsite-lib.sh"
+  export OB_CONF OB_LIB
+  mkstub logger ':'
+  mkstub hostname 'echo mimir'
+  mkstub curl 'cat > "$T/post"; [ ! -e "$T/discord_down" ] || exit 22'
+  mkstub lockf '[ ! -e "$T/busy" ] || exit 75; shift 4; exec "$@"'
+  mkstub stat '/usr/bin/stat -c %Y "$3" 2>/dev/null || exec /usr/bin/stat -f %m "$3"'
 }
