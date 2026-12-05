@@ -50,7 +50,8 @@ credential.
 - **Accepted risk: root on a running, unlocked fuzzy.** While unlocked, the
   plaintext is readable by anyone who gets root on fuzzy without cutting its
   power. That's the cost of "unlock once, back up nightly", and it is
-  accepted.
+  accepted. Passwordless sudo for `wheel` (kept from the fleet baseline)
+  means any `wheel` login on fuzzy is root, which is also accepted.
 
 ## 2. Goals, non-goals, anti-goals
 
@@ -149,7 +150,7 @@ Link: fuzzy's site has up to 940 Mbps. No other details or guarantees.
      2. pipe key over SSH (Nebula) ------+
                                          v
   mimir.starnix.net                  fuzzy.starnix.net
-   offsite-backup (sh, nightly cron)  offsite-ctl unlock (via doas, as sasha)
+   offsite-backup (sh, nightly cron)  offsite-ctl unlock (via sudo, as sasha)
      1. check pool imported  ------->   geli attach -k - ; zpool import -N
         locked? -> FAIL LOUDLY          ... stays unlocked until reboot/lock
      2. syncoid Store  ------------->   zfs receive into offsite/Store
@@ -176,12 +177,15 @@ Two independent paths, with no overlap in what they can do:
 - Inventory: new `offsite` group containing only fuzzy, with its own
   `ansible_python_interpreter` and `ansible_shell_executable` vars. fuzzy is
   **not** in the `freebsd` group, so there's no FreeIPA enrollment, sssd,
-  pkgbase check, or fleet-wide sudo rules.
+  or pkgbase check. fuzzy is bootstrapped once with the fleet `freebsd`
+  role for access, and **keeps the fleet sudoers** (passwordless sudo for
+  `wheel`), by sasha's decision on 2026-12-05.
 - The `offsite_backup` role's target side provides the minimal baseline:
-  - local `sasha` user with doas rights limited to `offsite-ctl`
+  - local `sasha` user in `wheel`, plus an explicit passwordless sudo rule
+    for `offsite-ctl`
   - sshd trusting the OpenBao SSH CA (as `playbooks/vault_ssh_ca.yml` does
     elsewhere), with password auth off
-  - packages: `sanoid`, `mbuffer`, the chosen compressor, `doas`
+  - packages: `sanoid`, `mbuffer`, the chosen compressor, `sudo`
   - ntp, and syslog forwarding to Graylog
 - Nice-to-have: the Mac Mini powers on by itself after a power cut (firmware
   setting, set from macOS with `pmset autorestart 1` before wiping). After
@@ -213,8 +217,8 @@ Two independent paths, with no overlap in what they can do:
 
 ### 5.3 `offsite-ctl` (root operations)
 
-`/usr/local/sbin/offsite-ctl`, POSIX `sh`. Only `sasha` may run it as root,
-via `doas`. Subcommands:
+`/usr/local/sbin/offsite-ctl`, POSIX `sh`. `sasha` runs it as root via
+`sudo -n`. Subcommands:
 
 - `unlock`: reads the base64 key from stdin, decodes it (`b64decode -r`),
   and feeds it to `geli attach -p -k - gpt/offsite0`, then runs
@@ -238,7 +242,7 @@ via `doas`. Subcommands:
   `mount`, `hold`, `release`, `rollback`, and the property permissions
   syncoid needs to set. The delegation is stored in the pool, so it survives
   lock and unlock cycles.
-- `offsite` has no doas or sudo rights.
+- `offsite` has no sudo rights.
 
 ### 5.5 Retention and pruning on fuzzy
 
@@ -271,7 +275,7 @@ Flow for `unlock`:
 2. Requires an SSH login to `sasha@fuzzy.starnix.net` (OpenBao-signed SSH
    cert or key).
 3. `bao kv get -field=key_b64 <path>` piped straight into
-   `ssh sasha@fuzzy doas offsite-ctl unlock`. Nothing is held in a shell
+   `ssh sasha@fuzzy sudo -n offsite-ctl unlock`. Nothing is held in a shell
    variable, written to a file, or passed as an argument.
 4. Prints `offsite-ctl status` and exits non-zero if the pool isn't imported.
 
@@ -284,7 +288,7 @@ Flow for `unlock`:
 2. Writes `key_b64` to OpenBao with `-cas=0`, so OpenBao refuses to
    overwrite an existing key.
 3. Reads it back from OpenBao and pipes it into
-   `ssh sasha@fuzzy doas offsite-ctl init`. Writing first and reading back
+   `ssh sasha@fuzzy sudo -n offsite-ctl init`. Writing first and reading back
    guarantees the disk is only ever initialised with a key OpenBao
    actually holds.
 4. Stores the GELI metadata backup in OpenBao as `metadata_b64`.
@@ -421,7 +425,7 @@ mimir's datasets, so it stays **off** under the no-pool-changes rule.
 
 - Partial: `offsite-unlock` (if locked), then from fuzzy
   `zfs send -R offsite/Store/<ds>@<snap>` back to mimir or a new NAS, as
-  sasha via doas or with `send` delegated to sasha.
+  sasha via sudo or with `send` delegated to sasha.
 - After losing mimir: bring fuzzy home, `offsite-unlock` from any Nebula
   host (or attach on fuzzy's console with the key from the password
   manager), and `zfs send -R` over the LAN.
@@ -443,7 +447,9 @@ Rotating the key is optional, since it only opens the stolen drive.
 - Unlock is manual, run by sasha. Backups are automatic and fail loudly when
   fuzzy is locked.
 - Key in OpenBao, with an offline copy in sasha's password manager.
-- Minimal FreeBSD role for fuzzy, outside the fleet `freebsd` baseline.
+- Minimal FreeBSD role for fuzzy, outside the fleet `freebsd` baseline,
+  except that fuzzy keeps the fleet sudoers (passwordless sudo for
+  `wheel`) after bootstrapping with the `freebsd` role.
 - Seed over the home LAN. Slow USB 2.0 seeding is accepted.
 - Implementation as a new Ansible role in `/kronos/IaC`.
 - Backup failures alert via a Discord webhook.
@@ -455,7 +461,7 @@ Rotating the key is optional, since it only opens the stolen drive.
   `offsite-prune`.
 - mimir pushes as an unprivileged `offsite` user with `zfs allow`, with no
   root on fuzzy.
-- sasha reaches fuzzy through the OpenBao SSH CA, with doas limited to
+- sasha reaches fuzzy through the OpenBao SSH CA and uses `sudo -n` for
   `offsite-ctl`.
 - The unlock script uses the `bao` CLI and sasha's own login, and mimir gets
   no AppRole.

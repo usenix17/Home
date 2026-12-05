@@ -37,11 +37,11 @@ Run the script tests with `sh roles/offsite_backup/tests/run.sh`.
    passwd sasha        # use the fleet become password (become_pass)
    install -d -o sasha -m 700 /home/sasha/.ssh
    # paste sasha's ~/.ssh/id_rsa.pub into /home/sasha/.ssh/authorized_keys
-   # Let wheel use sudo so Ansible can become root; the role then takes
-   # this file over with its own rules.
-   echo '%wheel ALL=(ALL) ALL' > /usr/local/etc/sudoers.d/offsite
-   chmod 440 /usr/local/etc/sudoers.d/offsite
    ```
+   Then bootstrap access with the fleet `freebsd` role (it installs the
+   passwordless sudo for `wheel` that fuzzy keeps). Afterwards remove the
+   FreeIPA enrollment and keytab, since fuzzy stays out of the `freebsd`
+   group.
 4. Enroll in Nebula with `dnclient`, the same way mimir runs it. Then
    create a DNS record so `fuzzy.starnix.net` resolves to fuzzy's Nebula
    address.

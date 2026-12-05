@@ -1,5 +1,5 @@
 # {{ ansible_managed }}
-# Admin needs a password; only the offsite-ctl helper is passwordless.
-# sudoers is last-match-wins, so the NOPASSWD rule must come last.
-%wheel ALL=(ALL) ALL
+# wheel's passwordless sudo comes from the fleet freebsd role
+# (sudoers.d/wheel). This rule keeps offsite-ctl working via `sudo -n`
+# even if that file is ever removed.
 {{ offsite_backup_operator }} ALL=(root) NOPASSWD: /usr/local/sbin/offsite-ctl
