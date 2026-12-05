@@ -1,0 +1,102 @@
+#!/bin/sh
+# offsite-ctl: root-only control of the GELI-encrypted offsite pool on fuzzy.
+# Keys arrive on stdin only (base64, 88 chars). See the role README.
+set -eu
+PATH="${OFFSITE_PATH:-/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin}"
+
+prov="${OFFSITE_CTL_PROVIDER:-gpt/offsite0}"
+pool="${OFFSITE_CTL_POOL:-offsite}"
+meta="${OFFSITE_CTL_METADATA:-/var/backups/gpt_offsite0.eli}"
+buser="${OFFSITE_CTL_BACKUP_USER:-offsite}"
+
+die() {
+  rc=$1
+  shift
+  printf 'offsite-ctl: %s\n' "$*" >&2
+  exit "$rc"
+}
+
+usage() {
+  die 1 "usage: offsite-ctl unlock | lock [-f] | status | init | metadata"
+}
+
+# Read and validate the base64 key from stdin into the unexported $key.
+read_key() {
+  key=$(cat)
+  [ -n "$key" ] || die 2 "empty key on stdin"
+  case "$key" in
+    *[!A-Za-z0-9+/=]*) die 2 "key is not base64" ;;
+  esac
+  [ "${#key}" -eq 88 ] || die 2 "key is ${#key} chars, expected 88"
+}
+
+# Emit the raw key bytes; printf is a builtin, so the key is never an argv.
+feed_key() {
+  printf '%s' "$key" | openssl base64 -d -A
+}
+
+attached() { geli status -s "$prov.eli" > /dev/null 2>&1; }
+imported() { zpool list -H -o name "$pool" > /dev/null 2>&1; }
+receiving() { pgrep -f 'zfs (receive|recv)' > /dev/null 2>&1; }
+
+do_unlock() {
+  read_key
+  if ! attached; then
+    feed_key | geli attach -p -k - "$prov" || die 3 "geli attach failed"
+  fi
+  if ! imported; then
+    zpool import -N -o cachefile=none "$pool" || die 4 "zpool import failed"
+  fi
+}
+
+do_lock() {
+  force=no
+  [ "${1:-}" = "-f" ] && force=yes
+  if imported; then
+    if receiving; then
+      [ "$force" = yes ] || die 5 "a zfs receive is running; use lock -f"
+      pkill -f 'zfs (receive|recv)' || true
+    fi
+    zpool export "$pool" || die 4 "zpool export failed"
+  fi
+  if attached; then
+    geli detach "$prov.eli" || die 3 "geli detach failed"
+  fi
+}
+
+do_status() {
+  g=detached
+  p=exported
+  attached && g=attached
+  imported && p=imported
+  printf 'geli=%s\npool=%s\n' "$g" "$p"
+}
+
+do_init() {
+  read_key
+  if geli dump "$prov" > /dev/null 2>&1; then
+    die 6 "$prov already carries GELI metadata; refusing to init"
+  fi
+  feed_key | geli init -P -K - -s 4096 -e AES-XTS -l 256 "$prov" \
+    || die 3 "geli init failed"
+  feed_key | geli attach -p -k - "$prov" || die 3 "geli attach failed"
+  zpool create -o cachefile=none -O compression=lz4 -O atime=off \
+    -O mountpoint=none -O readonly=on -O volmode=none "$pool" "$prov.eli" \
+    || die 4 "zpool create failed"
+  zfs allow -u "$buser" create,mount,receive,hold,release "$pool" \
+    || die 4 "zfs allow failed"
+}
+
+do_metadata() {
+  openssl base64 -A -in "$meta"
+  echo
+}
+
+case "${1:-}" in
+  unlock) do_unlock ;;
+  lock) do_lock "${2:-}" ;;
+  status) do_status ;;
+  init) do_init ;;
+  metadata) do_metadata ;;
+  *) usage ;;
+esac

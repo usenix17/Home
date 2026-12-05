@@ -1,0 +1,33 @@
+#!/bin/sh
+# offsite-stale: alert on Discord when no offsite backup has succeeded
+# recently. Catches failures offsite-backup never got to report.
+set -eu
+PATH="${OFFSITE_PATH:-/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin}"
+
+OB_LIB="${OB_LIB:-/usr/local/libexec/offsite-backup/offsite-lib.sh}"
+# shellcheck source=offsite-lib.sh source-path=SCRIPTDIR
+. "$OB_LIB"
+ob_load_conf
+
+title="offsite backup STALE"
+age=$(ob_age_hours)
+
+# Grace only for the first (seed) run: with no success yet, stay quiet
+# while it runs, up to OB_STALE_RUNNING_HOURS. A wedged steady-state run
+# still alerts on the normal threshold below.
+if [ "$age" = never ] && ob_run_in_progress; then
+  started=$(stat -f %m "$OB_LOCKFILE" 2> /dev/null || date +%s)
+  running=$(( ($(date +%s) - started) / 3600 ))
+  if [ "$running" -gt "$OB_STALE_RUNNING_HOURS" ]; then
+    ob_notify "$title" \
+      "run in progress for more than ${OB_STALE_RUNNING_HOURS}h"
+  fi
+  exit 0
+fi
+
+if [ "$age" = never ]; then
+  ob_notify "$title" "no successful backup recorded"
+elif [ "$age" -gt "$OB_STALE_HOURS" ]; then
+  ob_notify "$title" "no successful backup for ${age}h"
+fi
+exit 0

@@ -1,0 +1,121 @@
+---
+# fuzzy: offsite pool helpers on top of the fleet `freebsd` baseline
+# (FreeIPA, sudoers), which fuzzy keeps by sasha's decision.
+
+- name: "Refuse to deploy without the mimir public key"
+  ansible.builtin.assert:
+    that:
+      - offsite_backup_ssh_public_key is match('^ssh-ed25519 ')
+    fail_msg: "Set offsite_backup_ssh_public_key in inventory/group_vars/offsite.yml."
+
+- name: "Install packages"
+  community.general.pkgng:
+    name:
+      - sanoid
+      - mbuffer
+      - sudo
+      - python3
+    state: present
+
+- name: "Create the unprivileged backup user"
+  ansible.builtin.user:
+    name: "{{ offsite_backup_target_user }}"
+    shell: /bin/sh
+    password: "*"
+    home: "/home/{{ offsite_backup_target_user }}"
+    create_home: true
+
+- name: "Create the backup user's .ssh directory"
+  ansible.builtin.file:
+    path: "/home/{{ offsite_backup_target_user }}/.ssh"
+    state: directory
+    owner: "{{ offsite_backup_target_user }}"
+    group: "{{ offsite_backup_target_user }}"
+    mode: "0700"
+
+- name: "Allow only mimir's key, only from mimir's Nebula address"
+  ansible.builtin.copy:
+    content: >
+      from="{{ offsite_backup_source_ip }}",restrict
+      {{ offsite_backup_ssh_public_key }}
+    dest: "/home/{{ offsite_backup_target_user }}/.ssh/authorized_keys"
+    owner: "{{ offsite_backup_target_user }}"
+    group: "{{ offsite_backup_target_user }}"
+    mode: "0600"
+
+# SSH (OpenBao SSH CA, PAM/FreeIPA logins) is owned by the fleet freebsd
+# role; this role does not touch sshd_config.
+
+- name: "Install sudo rules"
+  ansible.builtin.template:
+    src: sudoers-offsite.j2
+    dest: /usr/local/etc/sudoers.d/offsite
+    owner: root
+    group: wheel
+    mode: "0440"
+    validate: "/usr/local/sbin/visudo -cf %s"
+
+# --- Offsite pool helpers and retention ---
+
+- name: "Install offsite-ctl and offsite-prune"
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/usr/local/sbin/{{ item }}"
+    owner: root
+    group: wheel
+    mode: "0755"
+  loop:
+    - offsite-ctl
+    - offsite-prune
+
+- name: "Create sanoid config directory"
+  ansible.builtin.file:
+    path: /usr/local/etc/sanoid
+    state: directory
+    owner: root
+    group: wheel
+    mode: "0755"
+
+- name: "Write sanoid retention config"
+  ansible.builtin.template:
+    src: sanoid.conf.j2
+    dest: /usr/local/etc/sanoid/sanoid.conf
+    owner: root
+    group: wheel
+    mode: "0644"
+
+- name: "Schedule offsite-prune"
+  ansible.builtin.cron:
+    name: "offsite-prune"
+    user: root
+    minute: "0"
+    hour: "12"
+    job: "/usr/local/sbin/offsite-prune"
+
+# --- Services; the backup drive must never attach at boot ---
+
+- name: "Enable sshd and ntpd"
+  community.general.sysrc:
+    name: "{{ item }}"
+    value: "YES"
+  loop:
+    - sshd_enable
+    - ntpd_enable
+    - ntpd_sync_on_start
+
+- name: "Start ntpd"
+  ansible.builtin.service:
+    name: ntpd
+    state: started
+
+- name: "Read geli_devices from rc.conf"
+  ansible.builtin.command: sysrc -n -i geli_devices
+  register: offsite_backup_geli_devices
+  changed_when: false
+  check_mode: false
+
+- name: "Assert nothing attaches GELI at boot"
+  ansible.builtin.assert:
+    that:
+      - offsite_backup_geli_devices.stdout | trim == ''
+    fail_msg: "geli_devices is set in rc.conf; fuzzy must never unlock itself."

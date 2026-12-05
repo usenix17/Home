@@ -1,0 +1,69 @@
+#!/bin/sh
+# offsite-backup: nightly replication of mimir's Store to fuzzy. Never
+# unlocks fuzzy; if fuzzy is locked or unreachable it fails loudly.
+# Exit: 0 ok or already running, 1 config, 2 unreachable, 3 locked,
+# 4 syncoid failed.
+set -eu
+PATH="${OFFSITE_PATH:-/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin}"
+
+OB_LIB="${OB_LIB:-/usr/local/libexec/offsite-backup/offsite-lib.sh}"
+# shellcheck source=offsite-lib.sh source-path=SCRIPTDIR
+. "$OB_LIB"
+ob_load_conf
+
+# Re-run under the lock; a held lock (75) means a run, e.g. the seed, is
+# still going.
+if [ "${1:-}" != __locked ]; then
+  rc=0
+  lockf -s -t 0 "$OB_LOCKFILE" "$0" __locked || rc=$?
+  if [ "$rc" -eq 75 ]; then
+    ob_log info "previous run still active"
+    exit 0
+  fi
+  exit "$rc"
+fi
+
+fail() {
+  ob_log err "$2"
+  ob_notify "offsite backup FAILED" "$2"
+  : > "$OB_STATE_DIR/failing"
+  exit "$1"
+}
+
+target="$OB_TARGET_USER@$OB_TARGET_HOST"
+
+rc=0
+ssh -i "$OB_SSH_KEY" -o IdentitiesOnly=yes \
+  -o "UserKnownHostsFile=$OB_KNOWN_HOSTS" -o StrictHostKeyChecking=yes \
+  -o BatchMode=yes -o ConnectTimeout=30 \
+  "$target" zpool list -H -o name "$OB_TARGET_POOL" > /dev/null 2>&1 || rc=$?
+case "$rc" in
+  0) ;;
+  255) fail 2 "fuzzy unreachable" ;;
+  *) fail 3 "fuzzy is LOCKED: run offsite-unlock" ;;
+esac
+
+set -- --recursive --no-sync-snap --no-privilege-elevation --no-rollback \
+  '--include-snaps=^autosnap_' --compress=none --sendoptions=Lce \
+  --recvoptions=u "--sshkey=$OB_SSH_KEY" \
+  --sshoption=IdentitiesOnly=yes \
+  "--sshoption=UserKnownHostsFile=$OB_KNOWN_HOSTS" \
+  --sshoption=StrictHostKeyChecking=yes
+if [ -n "$OB_BWLIMIT" ]; then
+  set -- "$@" "--target-bwlimit=$OB_BWLIMIT"
+fi
+set -- "$@" "$OB_SOURCE" "$target:$OB_TARGET_DATASET"
+
+log="$OB_STATE_DIR/last_run.log"
+rc=0
+syncoid "$@" > "$log" 2>&1 || rc=$?
+if [ "$rc" -ne 0 ]; then
+  fail 4 "syncoid failed (exit $rc); see $log on mimir"
+fi
+
+date +%s > "$OB_STATE_DIR/last_success"
+if [ -e "$OB_STATE_DIR/failing" ]; then
+  ob_notify "offsite backup recovered" "replication succeeded"
+  rm -f "$OB_STATE_DIR/failing"
+fi
+ob_log info "replication succeeded"

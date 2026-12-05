@@ -1,0 +1,78 @@
+#!/bin/sh
+# offsite-unlock: run by hand from any Nebula host. Pulls the GELI key
+# from OpenBao (your own `bao login`) and pipes it into offsite-ctl on
+# fuzzy over SSH. The key only ever travels through pipes.
+# Exit: 1 usage, 2 not logged in, 3 still locked, 4 key store, 5 remote.
+set -eu
+PATH="${OFFSITE_PATH:-/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin}"
+
+host="${OFFSITE_HOST:-fuzzy.starnix.net}"
+user="${OFFSITE_USER:-sasha}"
+mount="${OFFSITE_KV_MOUNT:-secret}"
+kvpath="${OFFSITE_KV_PATH:-offsite/fuzzy/geli}"
+ctl="${OFFSITE_CTL:-/usr/local/sbin/offsite-ctl}"
+
+die() {
+  rc=$1
+  shift
+  printf 'offsite-unlock: %s\n' "$*" >&2
+  exit "$rc"
+}
+
+usage() {
+  die 1 "usage: offsite-unlock unlock | lock | status | init"
+}
+
+remote() {
+  ssh "$user@$host" sudo -n "$ctl" "$@"
+}
+
+require_login() {
+  bao token lookup > /dev/null 2>&1 \
+    || die 2 "not logged in to OpenBao: run bao login first"
+}
+
+get_key() {
+  bao kv get -mount="$mount" -field=key_b64 "$kvpath"
+}
+
+do_unlock() {
+  require_login
+  if ! get_key | remote unlock; then
+    printf 'offsite-unlock: offsite-ctl unlock reported an error\n' >&2
+  fi
+  st=$(remote status < /dev/null) || die 5 "could not read status from $host"
+  printf '%s\n' "$st"
+  case "$st" in
+    *pool=imported*) ;;
+    *) die 3 "fuzzy still locked" ;;
+  esac
+}
+
+do_init() {
+  require_login
+  if ! openssl rand 64 | openssl base64 -A \
+    | bao kv put -mount="$mount" -cas=0 "$kvpath" key_b64=- > /dev/null; then
+    die 4 "could not store a new key at $mount/$kvpath (does one exist?)"
+  fi
+  n=$(get_key | tr -d '\n' | wc -c | tr -d ' ')
+  [ "$n" -eq 88 ] || die 4 "key read back from OpenBao is $n chars, not 88"
+  get_key | remote init || die 5 "offsite-ctl init failed on $host"
+  # Metadata is not secret, so holding it in a variable is fine.
+  meta=$(remote metadata < /dev/null) || meta=
+  [ -n "$meta" ] || die 5 "could not read GELI metadata backup from $host"
+  printf '%s\n' "$meta" \
+    | bao kv patch -method=rw -mount="$mount" "$kvpath" metadata_b64=- > /dev/null \
+    || die 5 "could not store GELI metadata backup in OpenBao"
+  printf 'fuzzy initialised and unlocked.\n'
+  printf 'Copy key_b64 into your password manager:\n'
+  printf '  bao kv get -mount=%s -field=key_b64 %s\n' "$mount" "$kvpath"
+}
+
+case "${1:-}" in
+  unlock) do_unlock ;;
+  lock) remote lock < /dev/null || die 5 "offsite-ctl lock failed" ;;
+  status) remote status < /dev/null || die 5 "could not read status" ;;
+  init) do_init ;;
+  *) usage ;;
+esac

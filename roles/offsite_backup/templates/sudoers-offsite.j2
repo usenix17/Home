@@ -1,0 +1,5 @@
+# {{ ansible_managed }}
+# wheel's passwordless sudo comes from the fleet freebsd role
+# (sudoers.d/wheel). This rule keeps offsite-ctl working via `sudo -n`
+# even if that file is ever removed.
+{{ offsite_backup_operator }} ALL=(root) NOPASSWD: /usr/local/sbin/offsite-ctl

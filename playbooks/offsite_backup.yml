@@ -1,0 +1,21 @@
+---
+# Offsite backup of mimir's Store pool to fuzzy (GELI-encrypted, unlocked
+# only by hand with roles/offsite_backup/files/offsite-unlock).
+# Requires `vault_offsite_backup_discord_webhook` and
+# `vault_offsite_backup_ssh_private_key` (ansible-vault) in
+# inventory/host_vars/mimir.starnix.net.yml. See roles/offsite_backup/README.md.
+- name: "Offsite backup target (fuzzy)"
+  hosts: "offsite"
+  become: true
+  roles:
+    - role: "offsite_backup"
+      vars:
+        offsite_backup_side: "target"
+
+- name: "Offsite backup source (mimir)"
+  hosts: "storage"
+  become: true
+  roles:
+    - role: "offsite_backup"
+      vars:
+        offsite_backup_side: "source"
