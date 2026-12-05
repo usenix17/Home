@@ -128,7 +128,7 @@ every night until you do this:
 
 ```sh
 bao login
-roles/offsite_backup/files/offsite-unlock          # unlock + status
+roles/offsite_backup/files/offsite-unlock unlock   # unlock + status
 roles/offsite_backup/files/offsite-unlock status
 ```
 
