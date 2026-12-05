@@ -41,9 +41,14 @@ Run the script tests with `sh roles/offsite_backup/tests/run.sh`.
    Then apply the fleet `freebsd` role (fuzzy is in the `freebsd` group):
    it enrolls fuzzy in FreeIPA and installs passwordless sudo for
    `wheel`.
-4. Enroll in Nebula with `dnclient`, the same way mimir runs it. Then
-   create a DNS record so `fuzzy.starnix.net` resolves to fuzzy's Nebula
-   address.
+4. Enroll in Nebula with `dnclient`, the same way mimir runs it: the
+   binary at `/root/dnclient` (root-owned, never in a user's home, since
+   root runs it) and the `/usr/local/etc/rc.d/dnclient` script, which has
+   no rcvar and so runs at every boot. Start it with
+   `service dnclient start </dev/null >/dev/null 2>&1`: started from an
+   SSH session with stdio attached, it dies with the session. Reboot once
+   and check that `defined1` comes up. Then create a DNS record so
+   `fuzzy.starnix.net` resolves to fuzzy's Nebula address.
 5. Partition the 16 TB drive. Check the device name with
    `camcontrol devlist` first.
    ```sh
