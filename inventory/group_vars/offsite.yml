@@ -5,4 +5,4 @@
 
 # Public half of mimir's offsite key (private half is vaulted in
 # host_vars/mimir.starnix.net.yml). Fill in at bring-up; see the role README.
-offsite_backup_ssh_public_key: ""
+offsite_backup_ssh_public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAYi1F97h9JqNi2i4R9rtsy/1bjUQmQZgls8LuVDbBbW offsite@mimir"

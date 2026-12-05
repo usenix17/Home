@@ -184,10 +184,8 @@ Two independent paths, with no overlap in what they can do:
   fuzzy FreeIPA-enrolled with the fleet sudoers, reversing the earlier
   minimal-baseline choice.
 - On top of that, the `offsite_backup` role's target side adds:
-  - local `sasha` user in `wheel`, plus an explicit passwordless sudo rule
-    for `offsite-ctl`
-  - sshd trusting the OpenBao SSH CA (as `playbooks/vault_ssh_ca.yml` does
-    elsewhere), with password auth off
+  - an explicit passwordless sudo rule for `offsite-ctl` (`sasha` is the
+    FreeIPA account, already in `wheel`)
   - packages: `sanoid`, `mbuffer`, the chosen compressor, `sudo`
   - ntp, and syslog forwarding to Graylog
 - Nice-to-have: the Mac Mini powers on by itself after a power cut (firmware

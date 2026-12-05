@@ -17,12 +17,6 @@
       - python3
     state: present
 
-- name: "Ensure the operator account is in wheel"
-  ansible.builtin.user:
-    name: "{{ offsite_backup_operator }}"
-    groups: wheel
-    append: true
-
 - name: "Create the unprivileged backup user"
   ansible.builtin.user:
     name: "{{ offsite_backup_target_user }}"
@@ -49,30 +43,8 @@
     group: "{{ offsite_backup_target_user }}"
     mode: "0600"
 
-# --- SSH: OpenBao SSH CA, no passwords (shapes from roles/freebsd) ---
-
-- name: "Write SSH CA public key"
-  ansible.builtin.copy:
-    content: "{{ ssh_ca }}"
-    dest: "/etc/ssh/trusted-CA.pem"
-    owner: "root"
-    group: "wheel"
-    mode: "0644"
-  notify: restart-sshd
-
-- name: "Harden sshd_config"
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config
-    regexp: "^#?{{ item.key }}\\b"
-    line: "{{ item.key }} {{ item.value }}"
-    state: present
-    validate: "/usr/sbin/sshd -T -f %s"
-  loop:
-    - { key: "TrustedUserCAKeys", value: "/etc/ssh/trusted-CA.pem" }
-    - { key: "PubkeyAuthentication", value: "yes" }
-    - { key: "PasswordAuthentication", value: "no" }
-    - { key: "KbdInteractiveAuthentication", value: "no" }
-  notify: restart-sshd
+# SSH (OpenBao SSH CA, PAM/FreeIPA logins) is owned by the fleet freebsd
+# role; this role does not touch sshd_config.
 
 - name: "Install sudo rules"
   ansible.builtin.template:
