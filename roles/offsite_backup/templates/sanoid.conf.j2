@@ -1,0 +1,14 @@
+# {{ ansible_managed }}
+# Retention for the offsite copy on fuzzy. Snapshots arrive from mimir's
+# sanoid; nothing is taken here (autosnap = no), only pruned.
+[{{ offsite_backup_target_dataset }}]
+    use_template = offsite
+    recursive = yes
+
+[template_offsite]
+    hourly = {{ offsite_backup_retention.hourly }}
+    daily = {{ offsite_backup_retention.daily }}
+    monthly = {{ offsite_backup_retention.monthly }}
+    yearly = {{ offsite_backup_retention.yearly }}
+    autosnap = no
+    autoprune = yes

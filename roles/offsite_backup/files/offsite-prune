@@ -1,0 +1,22 @@
+#!/bin/sh
+# offsite-prune: apply fuzzy's sanoid retention to the offsite pool, but
+# only while it is unlocked and no replication is receiving into it.
+set -eu
+PATH="${OFFSITE_PATH:-/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin}"
+
+pool="${OFFSITE_PRUNE_POOL:-offsite}"
+
+if ! zpool list -H -o name "$pool" > /dev/null 2>&1; then
+  exit 0
+fi
+if pgrep -f 'zfs (receive|recv)' > /dev/null 2>&1; then
+  logger -p daemon.info -t offsite-prune "receive running; skipping prune"
+  exit 0
+fi
+
+rc=0
+sanoid --prune-snapshots || rc=$?
+if [ "$rc" -ne 0 ]; then
+  logger -p daemon.err -t offsite-prune "sanoid prune failed (exit $rc)"
+fi
+exit "$rc"
