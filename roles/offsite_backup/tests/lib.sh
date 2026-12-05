@@ -87,3 +87,14 @@ CONF
   mkstub lockf '[ ! -e "$T/busy" ] || exit 75; shift 4; exec "$@"'
   mkstub stat '/usr/bin/stat -c %Y "$3" 2>/dev/null || exec /usr/bin/stat -f %m "$3"'
 }
+
+# Portable helpers (GNU and BSD userlands).
+sed_i() {
+  sed "$1" "$2" > "$2.tmp" && mv "$2.tmp" "$2"
+}
+
+touch_days_ago() {
+  _ts=$(date -v-"$1"d +%Y%m%d%H%M 2>/dev/null \
+    || date -d "$1 days ago" +%Y%m%d%H%M)
+  touch -t "$_ts" "$2"
+}

@@ -68,7 +68,7 @@ test_syncoid_exact_args() {
 }
 
 test_bwlimit_when_set() {
-  sed -i 's/^OB_BWLIMIT=.*/OB_BWLIMIT=20m/' "$T/conf"
+  sed_i 's/^OB_BWLIMIT=.*/OB_BWLIMIT=20m/' "$T/conf"
   "$BACKUP"
   assert_contains "$(grep '^syncoid ' "$CALLS")" "--target-bwlimit=20m" \
     "bwlimit passed"

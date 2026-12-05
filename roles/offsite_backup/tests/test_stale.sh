@@ -37,7 +37,7 @@ test_stale_quiet_while_run_in_progress() {
 
 test_stale_alerts_when_run_hung() {
   touch "$T/busy"
-  touch -d '8 days ago' "$T/lock"
+  touch_days_ago 8 "$T/lock"
   "$STALE"
   assert_contains "$(cat "$T/post")" "run in progress for more than 168h" \
     "hung"

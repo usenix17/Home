@@ -62,7 +62,7 @@ test_age_hours() {
 }
 
 test_load_conf_rejects_missing_var() {
-  sed -i '/^OB_TARGET_HOST=/d' "$T/conf"
+  sed_i '/^OB_TARGET_HOST=/d' "$T/conf"
   # shellcheck disable=SC1090
   ( . "$OB_LIB"; ob_load_conf ) 2> "$T/err"
   assert_eq 1 $? "exit 1"

@@ -67,7 +67,7 @@ test_lock_exports_then_detaches() {
   "$CTL" lock
   assert_eq 0 $? "exit"
   assert_eq "zpool export offsite|geli detach gpt/offsite0.eli" \
-    "$(grep -E '^(zpool export|geli detach)' "$CALLS" | paste -sd'|')" \
+    "$(grep -E '^(zpool export|geli detach)' "$CALLS" | paste -sd'|' -)" \
     "order"
 }
 
