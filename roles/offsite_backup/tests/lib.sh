@@ -1,0 +1,58 @@
+# shellcheck shell=sh
+# Test helpers for roles/offsite_backup. Sourced by run.sh in a subshell
+# per test; stubs in $T/bin shadow real commands via OFFSITE_PATH.
+
+setup_t() {
+  T=$(mktemp -d)
+  mkdir -p "$T/bin"
+  CALLS="$T/calls"
+  : > "$CALLS"
+  OFFSITE_PATH="$T/bin:$PATH"
+  export T CALLS OFFSITE_PATH
+}
+
+# mkstub NAME BODY: stub that logs "NAME args" to $CALLS, then runs BODY.
+mkstub() {
+  cat > "$T/bin/$1" <<EOF
+#!/bin/sh
+printf '%s\n' "$1 \$*" >> "\$CALLS"
+$2
+EOF
+  chmod +x "$T/bin/$1"
+}
+
+_fail() {
+  printf 'FAIL: %s\n' "$1" >&2
+  shift
+  for line in "$@"; do
+    printf '  %s\n' "$line" >&2
+  done
+  : >> "$T/.failed"
+  return 1
+}
+
+assert_eq() {
+  [ "$1" = "$2" ] || _fail "$3" "expected: $1" "actual:   $2"
+}
+
+assert_contains() {
+  case "$1" in
+    *"$2"*) return 0 ;;
+  esac
+  _fail "$3" "missing: $2" "in:      $1"
+}
+
+assert_not_contains() {
+  case "$1" in
+    *"$2"*) _fail "$3" "unexpected: $2" "in:         $1" ;;
+  esac
+  return 0
+}
+
+assert_file() {
+  [ -e "$1" ] || _fail "$2" "no such file: $1"
+}
+
+assert_no_file() {
+  [ ! -e "$1" ] || _fail "$2" "file exists: $1"
+}
