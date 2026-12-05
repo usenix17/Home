@@ -42,3 +42,11 @@ test_stale_alerts_when_run_hung() {
   assert_contains "$(cat "$T/post")" "run in progress for more than 168h" \
     "hung"
 }
+
+test_stale_alerts_when_busy_and_last_success_old() {
+  echo $(( $(date +%s) - 80 * 3600 )) > "$T/state/last_success"
+  touch "$T/busy" "$T/lock"
+  "$STALE"
+  assert_contains "$(cat "$T/post")" "no successful backup for 80h" \
+    "steady-state wedge still alerts after 72h"
+}

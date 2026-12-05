@@ -45,7 +45,7 @@ esac
 
 set -- --recursive --no-sync-snap --no-privilege-elevation --no-rollback \
   '--include-snaps=^autosnap_' --compress=none --sendoptions=Lce \
-  '--recvoptions=u x mountpoint' "--sshkey=$OB_SSH_KEY" \
+  --recvoptions=u "--sshkey=$OB_SSH_KEY" \
   --sshoption=IdentitiesOnly=yes \
   "--sshoption=UserKnownHostsFile=$OB_KNOWN_HOSTS" \
   --sshoption=StrictHostKeyChecking=yes

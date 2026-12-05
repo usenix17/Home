@@ -55,7 +55,7 @@ test_syncoid_exact_args() {
   l=$(grep '^syncoid ' "$CALLS")
   for f in --recursive --no-sync-snap --no-privilege-elevation --no-rollback \
     "--include-snaps=^autosnap_" --compress=none --sendoptions=Lce \
-    "--recvoptions=u x mountpoint" "--sshkey=$T/id_ed25519" \
+    "--recvoptions=u " "--sshkey=$T/id_ed25519" \
     "--sshoption=IdentitiesOnly=yes" \
     "--sshoption=UserKnownHostsFile=$T/known_hosts" \
     "--sshoption=StrictHostKeyChecking=yes" \
@@ -64,6 +64,7 @@ test_syncoid_exact_args() {
   done
   assert_not_contains "$l" "force-delete" "never force-delete"
   assert_not_contains "$l" "bookmark" "never bookmarks"
+  assert_not_contains "$l" "mountpoint" "no -x mountpoint (needs extra delegation)"
   assert_not_contains "$l" "bwlimit" "no bwlimit by default"
 }
 

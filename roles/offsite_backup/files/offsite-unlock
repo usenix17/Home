@@ -58,7 +58,10 @@ do_init() {
   n=$(get_key | tr -d '\n' | wc -c | tr -d ' ')
   [ "$n" -eq 88 ] || die 4 "key read back from OpenBao is $n chars, not 88"
   get_key | remote init || die 5 "offsite-ctl init failed on $host"
-  remote metadata < /dev/null \
+  # Metadata is not secret, so holding it in a variable is fine.
+  meta=$(remote metadata < /dev/null) || meta=
+  [ -n "$meta" ] || die 5 "could not read GELI metadata backup from $host"
+  printf '%s\n' "$meta" \
     | bao kv patch -mount="$mount" "$kvpath" metadata_b64=- > /dev/null \
     || die 5 "could not store GELI metadata backup in OpenBao"
   printf 'fuzzy initialised and unlocked.\n'

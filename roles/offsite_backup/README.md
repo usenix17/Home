@@ -37,6 +37,10 @@ Run the script tests with `sh roles/offsite_backup/tests/run.sh`.
    passwd sasha        # use the fleet become password (become_pass)
    install -d -o sasha -m 700 /home/sasha/.ssh
    # paste sasha's ~/.ssh/id_rsa.pub into /home/sasha/.ssh/authorized_keys
+   # Let wheel use sudo so Ansible can become root; the role then takes
+   # this file over with its own rules.
+   echo '%wheel ALL=(ALL) ALL' > /usr/local/etc/sudoers.d/offsite
+   chmod 440 /usr/local/etc/sudoers.d/offsite
    ```
 4. Enroll in Nebula with `dnclient`, the same way mimir runs it. Then
    create a DNS record so `fuzzy.starnix.net` resolves to fuzzy's Nebula
@@ -86,6 +90,19 @@ ansible-playbook playbooks/syslog.yaml --limit fuzzy.starnix.net
    existing one), initialises GELI, and creates the `offsite` pool with
    `zfs allow` for the `offsite` user. It also stores the GELI metadata
    backup in OpenBao.
+   If `init` stops after storing the key (for example `gpt/offsite0` was
+   missing), rerunning it is refused because a key already exists. Fix the
+   cause, then finish by hand with the stored key:
+   ```sh
+   bao kv get -mount=secret -field=key_b64 offsite/fuzzy/geli \
+     | ssh sasha@fuzzy.starnix.net sudo -n /usr/local/sbin/offsite-ctl init
+   ssh sasha@fuzzy.starnix.net sudo -n /usr/local/sbin/offsite-ctl metadata \
+     | bao kv patch -mount=secret offsite/fuzzy/geli metadata_b64=-
+   ```
+   If a half-finished `geli init` left metadata on the partition,
+   `offsite-ctl init` refuses (exit 6). Clear it on fuzzy with
+   `sudo geli clear gpt/offsite0` first. Only do that on a drive that
+   holds no backup yet.
 2. **Copy the key into your password manager now:**
    `bao kv get -mount=secret -field=key_b64 offsite/fuzzy/geli`.
 3. Start the seed on mimir in tmux with `sudo /usr/local/sbin/offsite-backup`,

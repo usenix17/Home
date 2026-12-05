@@ -22,7 +22,7 @@ case "$sub" in
   status)
     if [ -e "$T/locked" ]; then printf "geli=detached\npool=exported\n"
     else printf "geli=attached\npool=imported\n"; fi ;;
-  metadata) echo TUVUQQ== ;;
+  metadata) [ -e "$T/no_metadata" ] || echo TUVUQQ== ;;
 esac'
 
 test_unlock_pipes_key_to_ctl() {
@@ -92,4 +92,13 @@ test_init_stops_if_key_exists() {
 test_usage_on_unknown_subcommand() {
   "$UNLOCK" bogus 2> /dev/null
   assert_eq 1 $? "usage exit"
+}
+
+test_init_fails_when_metadata_empty() {
+  touch "$T/no_metadata"
+  "$UNLOCK" init > "$T/out" 2> "$T/err"
+  assert_eq 5 $? "exit"
+  assert_contains "$(cat "$T/err")" "metadata" "message"
+  assert_no_file "$T/patch_stdin" "nothing stored"
+  assert_not_contains "$(cat "$T/out")" "initialised" "no success claim"
 }
