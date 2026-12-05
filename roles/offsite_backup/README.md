@@ -38,10 +38,9 @@ Run the script tests with `sh roles/offsite_backup/tests/run.sh`.
    install -d -o sasha -m 700 /home/sasha/.ssh
    # paste sasha's ~/.ssh/id_rsa.pub into /home/sasha/.ssh/authorized_keys
    ```
-   Then bootstrap access with the fleet `freebsd` role (it installs the
-   passwordless sudo for `wheel` that fuzzy keeps). Afterwards remove the
-   FreeIPA enrollment and keytab, since fuzzy stays out of the `freebsd`
-   group.
+   Then apply the fleet `freebsd` role (fuzzy is in the `freebsd` group):
+   it enrolls fuzzy in FreeIPA and installs passwordless sudo for
+   `wheel`.
 4. Enroll in Nebula with `dnclient`, the same way mimir runs it. Then
    create a DNS record so `fuzzy.starnix.net` resolves to fuzzy's Nebula
    address.
@@ -159,8 +158,9 @@ need mimir.
 ## 7. fuzzy stolen
 
 Moving fuzzy cuts its power, so it arrives locked, and nothing will ever
-hand it the key. Revoke fuzzy's host in defined.net and delete its DNS
-record. Rotating the key is optional, since it only opens the stolen drive.
+hand it the key. Revoke fuzzy's host in defined.net, delete its DNS
+record, and remove its FreeIPA host entry (`ipa host-del fuzzy.starnix.net`),
+since its keytab was on the stolen boot disk. Rotating the key is optional, since it only opens the stolen drive.
 
 ## 8. Gap limit
 

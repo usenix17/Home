@@ -40,6 +40,7 @@ all:
         freebsd15.starnix.net:
         huginn.starnix.net:
         mimir.starnix.net:
+        fuzzy.starnix.net:
       vars:
         ansible_python_interpreter: "/usr/local/bin/python3"
         ansible_shell_executable: "/bin/sh"
@@ -52,8 +53,8 @@ all:
         mimir.starnix.net:
 
     # Offsite backup target (old Mac Mini at another site, Nebula only).
-    # Deliberately not in `freebsd`; see group_vars/offsite.yml and
-    # roles/offsite_backup.
+    # Also in `freebsd` above (FreeIPA, sudoers); this group is what
+    # playbooks/offsite_backup.yml targets. See roles/offsite_backup.
     offsite:
       hosts:
         fuzzy.starnix.net:

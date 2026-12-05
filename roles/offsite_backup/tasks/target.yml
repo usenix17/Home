@@ -1,7 +1,6 @@
 ---
-# fuzzy: minimal FreeBSD baseline plus the offsite pool helpers. fuzzy is
-# deliberately NOT in the fleet `freebsd` group (no FreeIPA keytab, sssd,
-# or passwordless sudo at an untrusted site).
+# fuzzy: offsite pool helpers on top of the fleet `freebsd` baseline
+# (FreeIPA, sudoers), which fuzzy keeps by sasha's decision.
 
 - name: "Refuse to deploy without the mimir public key"
   ansible.builtin.assert:

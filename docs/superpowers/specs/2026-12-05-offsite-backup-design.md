@@ -52,6 +52,10 @@ credential.
   power. That's the cost of "unlock once, back up nightly", and it is
   accepted. Passwordless sudo for `wheel` (kept from the fleet baseline)
   means any `wheel` login on fuzzy is root, which is also accepted.
+- **Accepted risk: FreeIPA host keytab on fuzzy.** fuzzy's FreeIPA host
+  keytab sits on its unencrypted boot disk at the remote site. A stolen
+  fuzzy exposes that host principal, so theft response includes removing
+  fuzzy's host entry in FreeIPA.
 
 ## 2. Goals, non-goals, anti-goals
 
@@ -70,8 +74,8 @@ credential.
   lands in sasha's Discord via webhook.
 - **G5 (Must):** Everything is deployed by a new Ansible role in
   `/kronos/IaC`, following the conventions of existing roles (`zfs`,
-  `smartd`, etc.). fuzzy gets a minimal FreeBSD baseline from that role, not
-  the fleet-wide `freebsd` baseline.
+  `smartd`, etc.). fuzzy also gets the fleet-wide `freebsd` baseline
+  (FreeIPA, sudoers), by sasha's decision on 2026-12-05.
 - **G6 (Should):** fuzzy keeps a longer history than mimir does.
 - **G7 (Should):** No successful backup for 72 hours raises a Discord alert,
   whatever the cause.
@@ -174,13 +178,12 @@ Two independent paths, with no overlap in what they can do:
   internal disk with a ZFS root (`zroot`).
 - Nebula via `dnclient`, enrolled by hand in defined.net, the same way mimir
   runs it.
-- Inventory: new `offsite` group containing only fuzzy, with its own
-  `ansible_python_interpreter` and `ansible_shell_executable` vars. fuzzy is
-  **not** in the `freebsd` group, so there's no FreeIPA enrollment, sssd,
-  or pkgbase check. fuzzy is bootstrapped once with the fleet `freebsd`
-  role for access, and **keeps the fleet sudoers** (passwordless sudo for
-  `wheel`), by sasha's decision on 2026-12-05.
-- The `offsite_backup` role's target side provides the minimal baseline:
+- Inventory: fuzzy is in the fleet `freebsd` group (FreeIPA enrollment,
+  sssd, passwordless sudo for `wheel`, pkgbase) and in a new `offsite`
+  group that the offsite role targets. sasha decided on 2026-12-05 to keep
+  fuzzy FreeIPA-enrolled with the fleet sudoers, reversing the earlier
+  minimal-baseline choice.
+- On top of that, the `offsite_backup` role's target side adds:
   - local `sasha` user in `wheel`, plus an explicit passwordless sudo rule
     for `offsite-ctl`
   - sshd trusting the OpenBao SSH CA (as `playbooks/vault_ssh_ca.yml` does
@@ -435,7 +438,8 @@ mimir's datasets, so it stays **off** under the no-pool-changes rule.
 ### 9.5 fuzzy stolen
 
 Moving fuzzy cuts its power, so it arrives locked, and nothing will hand it
-the key. Revoke fuzzy's host in defined.net and remove its DNS record.
+the key. Revoke fuzzy's host in defined.net, remove its DNS record, and
+delete its FreeIPA host entry (its keytab was on the stolen boot disk).
 Rotating the key is optional, since it only opens the stolen drive.
 
 ## 10. Decisions
@@ -447,9 +451,8 @@ Rotating the key is optional, since it only opens the stolen drive.
 - Unlock is manual, run by sasha. Backups are automatic and fail loudly when
   fuzzy is locked.
 - Key in OpenBao, with an offline copy in sasha's password manager.
-- Minimal FreeBSD role for fuzzy, outside the fleet `freebsd` baseline,
-  except that fuzzy keeps the fleet sudoers (passwordless sudo for
-  `wheel`) after bootstrapping with the `freebsd` role.
+- fuzzy is in the fleet `freebsd` group: FreeIPA-enrolled, with the fleet
+  sudoers (passwordless sudo for `wheel`).
 - Seed over the home LAN. Slow USB 2.0 seeding is accepted.
 - Implementation as a new Ansible role in `/kronos/IaC`.
 - Backup failures alert via a Discord webhook.
