@@ -2,3 +2,8 @@
 - name: "Reload pf"
   ansible.builtin.command: pfctl -f /etc/pf.conf
   changed_when: true
+
+- name: "Reload local_unbound"
+  ansible.builtin.service:
+    name: local_unbound
+    state: reloaded

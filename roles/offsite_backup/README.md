@@ -95,6 +95,12 @@ sessions that were already open, Ansible's persistent connection
 included: if the first run hangs, remove `~/.ansible/cp/*` and run it
 again.
 
+DNS is fixed too: `resolv.conf` points at local_unbound, resolvconf is
+off, so a foreign LAN's DHCP cannot change it. unbound sends
+`starnix.net` to the home DNS servers (reachable over the Nebula route
+once offsite) and resolves everything else from the roots, which lets
+dnclient bring Nebula up on any network.
+
 FreeIPA logins are limited to `freebsd_sssd_allow_users` in
 `inventory/group_vars/offsite.yml`. Apply that by hand with a play that
 renders only `roles/freebsd/templates/sssd.conf.j2`: the full fleet

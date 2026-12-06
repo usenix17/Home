@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+# Replaces the resolvconf-generated file (resolvconf is off on fuzzy).
+# The public {{ offsite_backup_dns_domain }} zone is DNSSEC-signed but the
+# home servers answer unsigned internal records, so skip validation here.
+server:
+	domain-insecure: "{{ offsite_backup_dns_domain }}"
+
+forward-zone:
+	name: "{{ offsite_backup_dns_domain }}"
+{% for s in offsite_backup_dns_servers %}
+	forward-addr: {{ s }}
+{% endfor %}

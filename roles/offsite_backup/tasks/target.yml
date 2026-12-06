@@ -155,3 +155,41 @@
   ansible.builtin.service:
     name: pf
     state: started
+
+# --- DNS: local_unbound, immune to whatever DHCP hands out ---
+
+- name: "Stop resolvconf rewriting resolv.conf and unbound forwarders"
+  ansible.builtin.copy:
+    content: |
+      # IaC Controlled
+      # DNS on fuzzy is fixed; see roles/offsite_backup/tasks/target.yml.
+      resolvconf=NO
+    dest: /etc/resolvconf.conf
+    owner: root
+    group: wheel
+    mode: "0644"
+
+- name: "Enable local_unbound"
+  community.general.sysrc:
+    name: local_unbound_enable
+    value: "YES"
+
+- name: "Write unbound forwarders"
+  ansible.builtin.template:
+    src: unbound-forward.conf.j2
+    dest: /var/unbound/forward.conf
+    owner: root
+    group: wheel
+    mode: "0644"
+  notify: "Reload local_unbound"
+
+- name: "Apply unbound forwarders before switching resolv.conf"
+  ansible.builtin.meta: flush_handlers
+
+- name: "Point resolv.conf at local_unbound"
+  ansible.builtin.template:
+    src: resolv.conf.j2
+    dest: /etc/resolv.conf
+    owner: root
+    group: wheel
+    mode: "0644"
