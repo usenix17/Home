@@ -88,6 +88,18 @@ ansible-playbook playbooks/offsite_backup.yml
 ansible-playbook playbooks/syslog.yaml --limit fuzzy.starnix.net
 ```
 
+The role turns on pf with inbound limited to SSH and ping over Nebula,
+so after the first apply fuzzy is reachable only as `fuzzy.starnix.net`
+(its Nebula address), never by its LAN IP. Enabling pf drops SSH
+sessions that were already open, Ansible's persistent connection
+included: if the first run hangs, remove `~/.ansible/cp/*` and run it
+again.
+
+FreeIPA logins are limited to `freebsd_sssd_allow_users` in
+`inventory/group_vars/offsite.yml`. Apply that by hand with a play that
+renders only `roles/freebsd/templates/sssd.conf.j2`: the full fleet
+role re-fetches the host keytab, which rotates fuzzy's keys.
+
 ## 4. Initialise the drive and seed
 
 1. Run `bao login`, then `roles/offsite_backup/files/offsite-unlock init`.
