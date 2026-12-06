@@ -2,6 +2,14 @@
 # fuzzy: offsite pool helpers on top of the fleet `freebsd` baseline
 # (FreeIPA, sudoers), which fuzzy keeps by sasha's decision.
 
+- name: "Refuse to run unless connected as the operator"
+  ansible.builtin.assert:
+    that:
+      - ansible_user == offsite_backup_operator
+    fail_msg: >-
+      Connect to fuzzy as {{ offsite_backup_operator }} (certificate),
+      not {{ ansible_user }}: this role deletes the bootstrap account.
+
 - name: "Refuse to deploy without the mimir public key"
   ansible.builtin.assert:
     that:
@@ -15,6 +23,7 @@
       - mbuffer
       - sudo
       - python3
+      - jq
     state: present
 
 - name: "Create the unprivileged backup user"
@@ -57,7 +66,7 @@
 
 # --- Offsite pool helpers and retention ---
 
-- name: "Install offsite-ctl and offsite-prune"
+- name: "Install offsite helper scripts"
   ansible.builtin.copy:
     src: "{{ item }}"
     dest: "/usr/local/sbin/{{ item }}"
@@ -67,6 +76,7 @@
   loop:
     - offsite-ctl
     - offsite-prune
+    - offsite-updates
 
 - name: "Create sanoid config directory"
   ansible.builtin.file:
@@ -202,3 +212,115 @@
     owner: root
     group: wheel
     mode: "0644"
+
+# --- SSH: certificates only for named users; no root, no forwarding ---
+
+- name: "Create the SSH principals directory"
+  ansible.builtin.file:
+    path: /usr/local/etc/ssh/principals
+    state: directory
+    owner: root
+    group: wheel
+    mode: "0755"
+
+- name: "Accept each user's own certificate principal only"
+  ansible.builtin.copy:
+    content: "{{ item }}\n"
+    dest: "/usr/local/etc/ssh/principals/{{ item }}"
+    owner: root
+    group: wheel
+    mode: "0644"
+  loop: "{{ offsite_backup_cert_users }}"
+
+# Match all overrides the fleet role's global lines; indented so its
+# "^#?PermitRootLogin" lineinfile never matches inside this block.
+- name: "Restrict sshd on fuzzy"
+  ansible.builtin.blockinfile:
+    path: /etc/ssh/sshd_config
+    marker: "# {mark} offsite_backup hardening"
+    insertafter: EOF
+    block: |
+      Match all
+        PermitRootLogin no
+        AuthorizedPrincipalsFile /usr/local/etc/ssh/principals/%u
+        AllowTcpForwarding no
+        AllowAgentForwarding no
+        PermitTunnel no
+        X11Forwarding no
+    validate: "/usr/sbin/sshd -t -f %s"
+  notify: "Reload sshd"
+
+- name: "Apply sshd changes before removing accounts"
+  ansible.builtin.meta: flush_handlers
+
+- name: "Remove bootstrap accounts"
+  ansible.builtin.user:
+    name: "{{ item }}"
+    state: absent
+    remove: true
+  loop: "{{ offsite_backup_remove_users }}"
+
+# pw userdel leaves a home that is its own ZFS dataset (zroot/home/cloud).
+# FreeIPA user borg shares the old cloud uid (1001), so leftovers would
+# turn into a directory owned by borg.
+- name: "Remove bootstrap accounts' home datasets"
+  ansible.builtin.shell: |
+    set -eu -o pipefail
+    d="/home/{{ item }}"
+    [ -e "$d" ] || exit 0
+    ds=$(zfs list -H -o name,mountpoint | awk -v m="$d" '$2 == m {print $1}')
+    if [ -n "$ds" ]; then zfs destroy -r "$ds"; else rm -rf "$d"; fi
+    echo removed
+  register: offsite_backup_home_rm
+  changed_when: offsite_backup_home_rm.stdout | length > 0
+  loop: "{{ offsite_backup_remove_users }}"
+
+- name: "Remove bootstrap accounts' sudo rules"
+  ansible.builtin.file:
+    path: "/usr/local/etc/sudoers.d/{{ item }}"
+    state: absent
+  loop: "{{ offsite_backup_remove_users }}"
+
+# --- Bluetooth off ---
+
+- name: "Stop devmatch loading Bluetooth drivers"
+  community.general.sysrc:
+    name: devmatch_blocklist
+    value: "{{ offsite_backup_devmatch_blocklist | join(' ') }}"
+
+# Only the hardware driver can go now; the Bluetooth socket family it
+# pulled in cannot be unloaded while running and is gone after a reboot.
+- name: "Unload the Bluetooth hardware driver"
+  ansible.builtin.shell: |
+    set -eu
+    if kldstat -q -n ng_ubt; then kldunload ng_ubt; echo unloaded; fi
+  register: offsite_backup_bt_unload
+  changed_when: offsite_backup_bt_unload.stdout | length > 0
+
+# --- Weekly updates, reported to Discord; never reboots ---
+
+- name: "Create offsite-updates config directory"
+  ansible.builtin.file:
+    path: "{{ offsite_backup_updates_curlrc | dirname }}"
+    state: directory
+    owner: root
+    group: wheel
+    mode: "0700"
+
+- name: "Write Discord webhook for offsite-updates"
+  ansible.builtin.template:
+    src: discord.curlrc.j2
+    dest: "{{ offsite_backup_updates_curlrc }}"
+    owner: root
+    group: wheel
+    mode: "0600"
+  no_log: true
+
+- name: "Schedule offsite-updates"
+  ansible.builtin.cron:
+    name: "offsite-updates"
+    user: root
+    weekday: "0"
+    minute: "0"
+    hour: "6"
+    job: "/usr/local/sbin/offsite-updates"

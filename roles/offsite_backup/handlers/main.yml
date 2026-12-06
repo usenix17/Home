@@ -7,3 +7,8 @@
   ansible.builtin.service:
     name: local_unbound
     state: reloaded
+
+- name: "Reload sshd"
+  ansible.builtin.service:
+    name: sshd
+    state: reloaded
