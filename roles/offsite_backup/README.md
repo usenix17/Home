@@ -98,8 +98,10 @@ again.
 DNS is fixed too: `resolv.conf` points at local_unbound, resolvconf is
 off, so a foreign LAN's DHCP cannot change it. unbound sends
 `starnix.net` to the home DNS servers (reachable over the Nebula route
-once offsite) and resolves everything else from the roots, which lets
-dnclient bring Nebula up on any network.
+once offsite) and resolves everything else from the roots. dnclient
+finds its lighthouse as `lighthouse1.starnix.net`, so that zone uses
+`forward-first`: while the home servers are unreachable, unbound falls
+back to the public zone, and Nebula can come up on any network.
 
 FreeIPA logins are limited to `freebsd_sssd_allow_users` in
 `inventory/group_vars/offsite.yml`. Apply that by hand with a play that
