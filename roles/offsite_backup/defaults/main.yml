@@ -13,6 +13,21 @@ offsite_backup_target_pool: "offsite"
 offsite_backup_target_dataset: "offsite/Store"
 offsite_backup_operator: "sasha"
 
+# fuzzy host firewall: default deny inbound, SSH and ping only over
+# Nebula. The defined.net firewall narrows which Nebula hosts may connect.
+offsite_backup_pf_ext_if: "bge0"
+offsite_backup_pf_nebula_if: "defined1"
+offsite_backup_pf_nebula_net: "100.69.0.0/22"
+
+# fuzzy resolves through local_unbound so DHCP on a foreign LAN cannot
+# change its DNS: this domain goes to the home servers (reached over the
+# Nebula route once offsite), everything else is resolved from the roots
+# so dnclient can bootstrap Nebula on any network.
+offsite_backup_dns_domain: "starnix.net"
+offsite_backup_dns_servers:
+  - "192.168.1.53"
+  - "192.168.1.54"
+
 # fuzzy-side sanoid retention (pruning only; snapshots come from mimir).
 offsite_backup_retention:
   hourly: 24

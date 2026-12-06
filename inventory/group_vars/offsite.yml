@@ -6,3 +6,8 @@
 # Public half of mimir's offsite key (private half is vaulted in
 # host_vars/mimir.starnix.net.yml). Fill in at bring-up; see the role README.
 offsite_backup_ssh_public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAYi1F97h9JqNi2i4R9rtsy/1bjUQmQZgls8LuVDbBbW offsite@mimir"
+
+# Only these FreeIPA users may log in to fuzzy (fleet default: anyone).
+# Any wheel login is root here, so keep this list short.
+freebsd_sssd_allow_users:
+  - sasha

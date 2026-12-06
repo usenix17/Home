@@ -1,0 +1,21 @@
+# {{ ansible_managed }}
+# Replaces the resolvconf-generated file (resolvconf is off on fuzzy).
+# The public {{ offsite_backup_dns_domain }} zone is DNSSEC-signed but the
+# home servers answer unsigned internal records, so skip validation here.
+#
+# forward-first breaks the bootstrap loop: dnclient finds its lighthouse
+# by a {{ offsite_backup_dns_domain }} name, and the home servers are only
+# reachable once Nebula is up. Until then unbound falls back to the public
+# zone. Short negative and infra TTLs let internal names recover within
+# about a minute of the Nebula route coming up.
+server:
+	domain-insecure: "{{ offsite_backup_dns_domain }}"
+	cache-max-negative-ttl: 60
+	infra-host-ttl: 60
+
+forward-zone:
+	name: "{{ offsite_backup_dns_domain }}"
+	forward-first: yes
+{% for s in offsite_backup_dns_servers %}
+	forward-addr: {{ s }}
+{% endfor %}

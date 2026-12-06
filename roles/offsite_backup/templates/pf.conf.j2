@@ -1,0 +1,25 @@
+# {{ ansible_managed }}
+# fuzzy sits on a LAN we do not control: nothing on it may reach fuzzy.
+# Inbound is SSH and ping over Nebula only. Outbound stays open so
+# Nebula hole punching, DNS, NTP and pkg keep working on any network.
+ext_if = "{{ offsite_backup_pf_ext_if }}"
+neb_if = "{{ offsite_backup_pf_nebula_if }}"
+neb_net = "{{ offsite_backup_pf_nebula_net }}"
+
+set skip on lo0
+set block-policy drop
+scrub in all
+
+block all
+
+# IPv6 neighbour discovery, router adverts and path MTU.
+pass quick inet6 proto icmp6 icmp6-type { unreach, toobig, timex, \
+  paramprob, routersol, routeradv, neighbrsol, neighbradv }
+
+# DHCP leases and renewals on whatever LAN fuzzy is plugged into.
+pass in quick on $ext_if inet proto udp from any port 67 to any port 68
+
+pass out all
+
+pass in quick on $neb_if inet proto tcp from $neb_net to ($neb_if) port 22
+pass in quick on $neb_if inet proto icmp from $neb_net icmp-type echoreq
