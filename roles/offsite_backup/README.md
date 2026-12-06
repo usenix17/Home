@@ -121,6 +121,10 @@ would otherwise sit on fuzzy's unencrypted boot disk. It also:
   `offsite_backup_cert_users`, and only one naming that same user;
 - refuses root logins and SSH agent, TCP and tunnel forwarding;
 - keeps the Bluetooth driver from loading (`devmatch_blocklist`);
+- turns on IOMMU DMA translation (`offsite_backup_iommu`) so a device
+  on Thunderbolt cannot read memory, GELI keys included. If a boot
+  ever hangs, press Esc at the loader menu, `set hw.iommu.dma=0`, then
+  `boot`;
 - runs `offsite-updates` every Sunday at 06:00: `pkg upgrade -y`
   (packages and base), then a Discord report of what changed, any
   `pkg audit` findings and whether a new kernel waits for a reboot. It

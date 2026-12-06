@@ -73,3 +73,7 @@ offsite_backup_remove_users:
 offsite_backup_devmatch_blocklist:
   - "ng_ubt"
 offsite_backup_updates_curlrc: "/usr/local/etc/offsite-updates/discord.curlrc"
+# IOMMU DMA translation (Intel VT-d) against DMA attacks over
+# Thunderbolt. Tested on fuzzy 2026-12-05: all PCI devices re-mapped,
+# no faults, gigabit line rate from mimir.
+offsite_backup_iommu: true

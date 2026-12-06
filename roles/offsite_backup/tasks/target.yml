@@ -324,3 +324,16 @@
     minute: "0"
     hour: "6"
     job: "/usr/local/sbin/offsite-updates"
+
+# --- IOMMU: devices may only DMA into memory the kernel maps for them ---
+# If a boot ever hangs: Esc at the loader menu, `set hw.iommu.dma=0`,
+# `boot`, then set offsite_backup_iommu: false.
+
+- name: "Enable IOMMU DMA translation at boot"
+  ansible.builtin.lineinfile:
+    path: /boot/loader.conf
+    regexp: '^{{ item | regex_escape }}='
+    line: '{{ item }}="{{ 1 if offsite_backup_iommu else 0 }}"'
+  loop:
+    - hw.dmar.enable
+    - hw.iommu.dma
