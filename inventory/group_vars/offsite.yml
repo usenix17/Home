@@ -11,3 +11,13 @@ offsite_backup_ssh_public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAYi1F97h9Jq
 # Any wheel login is root here, so keep this list short.
 freebsd_sssd_allow_users:
   - sasha
+
+# Manage fuzzy as the operator with an OpenBao SSH certificate and
+# passwordless sudo (wheel). The fleet's shared `cloud` password login is
+# not used here, and the role deletes that account (see its README).
+ansible_user: "sasha"
+ansible_ssh_pass: ""
+ansible_become_pass: ""
+
+# fuzzy posts its weekly update report to the same Discord channel.
+vault_offsite_backup_discord_webhook: "{{ hostvars['mimir.starnix.net']['vault_offsite_backup_discord_webhook'] }}"

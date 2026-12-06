@@ -1,0 +1,63 @@
+#!/bin/sh
+# offsite-updates: weekly on fuzzy. Applies package and base (pkgbase)
+# updates, then posts to Discord what changed, any known vulnerabilities
+# and whether a new kernel waits for a reboot. Never reboots by itself:
+# a reboot locks the backup drive until someone unlocks it by hand.
+set -eu
+PATH="${OFFSITE_PATH:-/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin}"
+
+CURLRC="${OFFSITE_UPDATES_CURLRC:-/usr/local/etc/offsite-updates/discord.curlrc}"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+log() {
+  logger -p "daemon.$1" -t offsite-updates "$2"
+}
+
+notify() {
+  if ! jq -n --arg c "$1" '{content: ($c | .[0:1900])}' \
+    | curl -fsS --max-time 20 -K "$CURLRC" \
+      -H 'Content-Type: application/json' --data-binary @- \
+      > /dev/null 2>&1; then
+    log err "discord notify failed"
+  fi
+}
+
+report=""
+add() {
+  report="${report}
+- $1"
+}
+
+pkg query '%n-%v' | sort > "$tmp/before"
+rc=0
+pkg upgrade -y > "$tmp/upgrade.log" 2>&1 || rc=$?
+pkg query '%n-%v' | sort > "$tmp/after"
+
+if [ "$rc" -ne 0 ]; then
+  add "pkg upgrade FAILED (exit $rc): $(tail -n 3 "$tmp/upgrade.log" | tr '\n' ' ')"
+fi
+changed=$(comm -13 "$tmp/before" "$tmp/after" | tr '\n' ' ')
+if [ -n "$changed" ]; then
+  add "updated: $changed"
+fi
+
+# pkg audit exits 1 when it finds something; that is a result, not an error.
+vulns=$(pkg audit -F -q 2> /dev/null | tr '\n' ' ' || true)
+if [ -n "$vulns" ]; then
+  add "vulnerable (no fix installed): $vulns"
+fi
+
+running=$(uname -r)
+installed=$(freebsd-version -k)
+if [ "$running" != "$installed" ]; then
+  add "reboot needed: running $running, installed $installed (a reboot locks the drive; run offsite-unlock afterwards)"
+fi
+
+if [ -z "$report" ]; then
+  log info "no updates, no known vulnerabilities"
+  exit 0
+fi
+log notice "report:$(printf '%s' "$report" | tr '\n' ' ')"
+notify "**offsite updates** on $(hostname -s):$report"
+exit 0

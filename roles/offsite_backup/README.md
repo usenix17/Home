@@ -111,6 +111,30 @@ FreeIPA logins are limited to `freebsd_sssd_allow_users` in
 renders only `roles/freebsd/templates/sssd.conf.j2`: the full fleet
 role re-fetches the host keytab, which rotates fuzzy's keys.
 
+Ansible manages fuzzy as `sasha` with an OpenBao SSH certificate
+(`inventory/group_vars/offsite.yml`), so run `bao` to get a fresh
+certificate first. The role refuses to run as anyone else, because it
+deletes the fleet bootstrap account `cloud`: its shared password hash
+would otherwise sit on fuzzy's unencrypted boot disk. It also:
+
+- accepts a certificate only for users listed in
+  `offsite_backup_cert_users`, and only one naming that same user;
+- refuses root logins and SSH agent, TCP and tunnel forwarding;
+- keeps the Bluetooth driver from loading (`devmatch_blocklist`);
+- turns on IOMMU DMA translation (`offsite_backup_iommu`) so a device
+  on Thunderbolt cannot read memory, GELI keys included. If a boot
+  ever hangs, press Esc at the loader menu, `set hw.iommu.dma=0`, then
+  `boot`;
+- runs `offsite-updates` every Sunday at 06:00: `pkg upgrade -y`
+  (packages and base), then a Discord report of what changed, any
+  `pkg audit` findings and whether a new kernel waits for a reboot. It
+  never reboots, because a reboot locks the drive.
+
+To do when fuzzy moves offsite: block outbound traffic from fuzzy to
+the friend's LAN (RFC1918) except its gateway, so a compromised fuzzy
+cannot probe their devices. Not done at home, where it would cut
+mimir's direct Nebula path and push backups through the relay.
+
 ## 4. Initialise the drive and seed
 
 1. Run `bao login`, then `roles/offsite_backup/files/offsite-unlock init`.

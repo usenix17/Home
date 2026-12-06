@@ -58,3 +58,22 @@ offsite_backup_discord_webhook: "{{ vault_offsite_backup_discord_webhook }}"
 offsite_backup_ssh_private_key: "{{ vault_offsite_backup_ssh_private_key }}"
 # Public half of the mimir -> fuzzy key; set in inventory/group_vars/offsite.yml.
 offsite_backup_ssh_public_key: ""
+
+# --- fuzzy hardening ---
+# Users whose OpenBao SSH certificates may log in, each accepting only a
+# certificate naming that same principal. Everyone else (root included)
+# cannot use a certificate. mimir's offsite key is a plain key, unaffected.
+offsite_backup_cert_users:
+  - "sasha"
+# Fleet bootstrap account, removed once fuzzy is managed as the operator:
+# its password hash would otherwise sit on fuzzy's unencrypted boot disk.
+offsite_backup_remove_users:
+  - "cloud"
+# Kernel modules devmatch must never load (Bluetooth is unused offsite).
+offsite_backup_devmatch_blocklist:
+  - "ng_ubt"
+offsite_backup_updates_curlrc: "/usr/local/etc/offsite-updates/discord.curlrc"
+# IOMMU DMA translation (Intel VT-d) against DMA attacks over
+# Thunderbolt. Tested on fuzzy 2026-12-05: all PCI devices re-mapped,
+# no faults, gigabit line rate from mimir.
+offsite_backup_iommu: true
