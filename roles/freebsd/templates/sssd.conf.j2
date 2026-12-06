@@ -16,7 +16,12 @@ debug_level = 2
 id_provider = ldap
 auth_provider = krb5
 chpass_provider = krb5
+{% if freebsd_sssd_allow_users | length > 0 %}
+access_provider = simple
+simple_allow_users = {{ freebsd_sssd_allow_users | join(', ') }}
+{% else %}
 access_provider = permit
+{% endif %}
 
 ldap_uri = ldap://{{ ipa_server }}
 ldap_search_base = cn=compat,{{ ipa_basedn }}

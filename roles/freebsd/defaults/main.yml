@@ -2,3 +2,7 @@
 
 # Fail a host whose base system is not managed by pkgbase (FreeBSD-* packages).
 freebsd_require_pkgbase: true
+
+# FreeIPA users allowed to log in (sssd simple access). Empty keeps the
+# fleet default of letting every FreeIPA user in.
+freebsd_sssd_allow_users: []
