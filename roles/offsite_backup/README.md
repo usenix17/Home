@@ -101,7 +101,10 @@ off, so a foreign LAN's DHCP cannot change it. unbound sends
 once offsite) and resolves everything else from the roots. dnclient
 finds its lighthouse as `lighthouse1.starnix.net`, so that zone uses
 `forward-first`: while the home servers are unreachable, unbound falls
-back to the public zone, and Nebula can come up on any network.
+back to the public zone, and Nebula can come up on any network. The
+lighthouse is also pinned in `/etc/hosts` (`offsite_backup_lighthouses`)
+so Nebula comes up even where outside DNS is blocked; update that list
+if the lighthouse's public IP changes.
 
 FreeIPA logins are limited to `freebsd_sssd_allow_users` in
 `inventory/group_vars/offsite.yml`. Apply that by hand with a play that

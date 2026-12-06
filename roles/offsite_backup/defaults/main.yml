@@ -28,6 +28,13 @@ offsite_backup_dns_servers:
   - "192.168.1.53"
   - "192.168.1.54"
 
+# Nebula lighthouses pinned in /etc/hosts so dnclient can find them with
+# no working DNS at all (e.g. a LAN that only allows its own resolver).
+# Update here if a lighthouse's public IP changes.
+offsite_backup_lighthouses:
+  - name: "lighthouse1.starnix.net"
+    ip: "147.182.208.102"
+
 # fuzzy-side sanoid retention (pruning only; snapshots come from mimir).
 offsite_backup_retention:
   hourly: 24

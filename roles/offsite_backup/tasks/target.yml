@@ -186,6 +186,15 @@
 - name: "Apply unbound forwarders before switching resolv.conf"
   ansible.builtin.meta: flush_handlers
 
+- name: "Pin Nebula lighthouses in /etc/hosts"
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^\S+\s+{{ item.name | regex_escape }}(\s|$)'
+    line: "{{ item.ip }}\t{{ item.name }}"
+  loop: "{{ offsite_backup_lighthouses }}"
+  loop_control:
+    label: "{{ item.name }}"
+
 - name: "Point resolv.conf at local_unbound"
   ansible.builtin.template:
     src: resolv.conf.j2
