@@ -14,7 +14,8 @@ handled. What mimir cannot survive is losing the whole machine: theft, fire, or
 a dead pool. This project keeps a second copy of the data that matters in a
 different physical location so that any of those events is recoverable.
 
-The offsite box is an old Intel Mac Mini (late 2014, USB 3.0), renamed
+The offsite box is an old Intel Mac Mini (`Macmini7,1`, late 2014:
+i7-4578U, 16 GB soldered RAM, gigabit Ethernet, USB 3.0), renamed
 `fuzzy.starnix.net`, running FreeBSD with a 16 TB WD external USB drive as
 the backup target. fuzzy lives somewhere other than mimir's house and is
 reachable only over the Nebula mesh (defined.net). Because fuzzy sits in a
