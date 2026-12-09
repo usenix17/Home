@@ -1,0 +1,8 @@
+---
+- name: "Target account and sudo"
+  ansible.builtin.import_tasks: target.yml
+  when: "'hermes_ssh_targets' in group_names"
+
+- name: "Cert signer and agent SSH config"
+  ansible.builtin.import_tasks: signer.yml
+  when: "'hermes_ssh_signer' in group_names"

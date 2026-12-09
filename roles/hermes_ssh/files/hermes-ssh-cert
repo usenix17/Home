@@ -1,0 +1,34 @@
+#!/bin/sh
+# Sign Hermes Agent's SSH key with OpenBao (roles/hermes_ssh).
+# Usage: hermes-ssh-cert VAULT_ADDR CRED_DIR PUBKEY OWNER_UID
+set -eu
+ADDR=$1 CRED=$2 PUB=$3 OWNER=$4
+CERT=${PUB%.pub}-cert.pub
+umask 077
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+# Log in with the AppRole; the token stays in a 0600 header file so it
+# never appears on a command line.
+jq -n --rawfile r "$CRED/role_id" --rawfile s "$CRED/secret_id" \
+  '{role_id: ($r | rtrimstr("\n")), secret_id: ($s | rtrimstr("\n"))}' \
+  >"$TMP/login.json"
+curl -sSf --max-time 20 -X POST --data @"$TMP/login.json" \
+  "$ADDR/v1/auth/approle/login" | jq -er .auth.client_token \
+  | sed 's/^/X-Vault-Token: /' >"$TMP/hdr"
+rm -f "$TMP/login.json"
+
+jq -n --rawfile k "$PUB" \
+  '{public_key: $k, valid_principals: "hermes", cert_type: "user", ttl: "1h"}' \
+  >"$TMP/sign.json"
+curl -sSf --max-time 20 -H @"$TMP/hdr" -X POST --data @"$TMP/sign.json" \
+  "$ADDR/v1/ssh-client-signer/sign/hermes" | jq -er .data.signed_key \
+  >"$TMP/cert"
+curl -sS --max-time 10 -H @"$TMP/hdr" -X POST \
+  "$ADDR/v1/auth/token/revoke-self" >/dev/null || true
+
+ssh-keygen -L -f "$TMP/cert" | grep -q 'Principals:' || {
+  echo "signed cert failed to parse" >&2; exit 1; }
+install -o "$OWNER" -g "$OWNER" -m 0644 "$TMP/cert" "$CERT.new"
+mv -f "$CERT.new" "$CERT"
+ssh-keygen -L -f "$CERT" | sed -n 's/^ *Valid: */valid /p'

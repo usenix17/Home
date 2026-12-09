@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+# Hermes Agent: exact commands only (roles/hermes_ssh). Do not add
+# wildcards; in sudoers they also match spaces and "../".
+Defaults:{{ hermes_ssh_user }} !lecture
+{% set cmds = (hermes_ssh_sudo_commands_freebsd if ansible_system == 'FreeBSD' else hermes_ssh_sudo_commands_debian) + hermes_ssh_sudo_commands_extra %}
+Cmnd_Alias HERMES_CMDS = {{ cmds | join(', \\\n    ') }}
+{{ hermes_ssh_user }} ALL=(root) NOPASSWD: HERMES_CMDS

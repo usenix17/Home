@@ -1,0 +1,4 @@
+{% for name in hermes_ssh_gate_ports %}
+{% set h = groups['hermes_ssh_targets'] | select('match', name ~ '\\.') | first %}
+{{ name }}.starnix.net {{ (hostvars[h].hermes_ssh_hostkey.content | b64decode).split()[:2] | join(' ') }}
+{% endfor %}

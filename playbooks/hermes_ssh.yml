@@ -1,0 +1,9 @@
+---
+# Hermes Agent SSH access with OpenBao-signed certs. See
+# roles/hermes_ssh/README.md. Run against the whole group, never --limit.
+- name: "Hermes Agent SSH targets and signer"
+  hosts: "hermes_ssh_targets:hermes_ssh_signer"
+  become: true
+  roles:
+    - role: hermes_ssh
+      tags: hermes_ssh

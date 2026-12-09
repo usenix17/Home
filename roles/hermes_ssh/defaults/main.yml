@@ -1,0 +1,44 @@
+---
+# Hermes Agent SSH access. Hosts in group hermes_ssh_targets get a local
+# "hermes" account (login only with an OpenBao-signed cert, principal
+# "hermes") and an exact-command sudoers list. bork also runs the timer
+# that signs the agent's key. See README.md.
+
+hermes_ssh_user: "hermes"
+
+# Exact commands only: sudoers wildcards also match spaces and "../".
+hermes_ssh_sudo_commands_freebsd:
+  - "/sbin/zpool status"
+  - "/sbin/zpool list"
+  - "/sbin/pfctl -s info"
+  - "/sbin/pfctl -s rules"
+  - "/sbin/pfctl -t wazuh_blocklist -T show"
+  - "/usr/local/bin/bastille list"
+  - "/usr/bin/sockstat -4 -6 -l"
+  - "/usr/bin/tail -n 200 /var/log/messages"
+  - "/usr/bin/tail -n 200 /var/log/auth.log"
+
+hermes_ssh_sudo_commands_debian:
+  - "/usr/bin/docker ps -a"
+  - "/usr/bin/docker stats --no-stream"
+  - "/usr/bin/systemctl --failed --no-pager"
+  - "/usr/bin/journalctl -n 200 --no-pager"
+
+# Extra exact commands for one host (set in host_vars), e.g.
+# "/usr/sbin/service nginx restart".
+hermes_ssh_sudo_commands_extra: []
+
+# --- signer (bork) ---
+hermes_ssh_vault_addr: "https://vault.starnix.net"
+hermes_ssh_credentials_dir: "/etc/hermes-ssh"
+# Hermes' home directory on the host, and the container uid that owns it.
+hermes_ssh_agent_home: "/opt/containers/ollama/hermes/data/home"
+hermes_ssh_agent_uid: 10000
+# The egress gate container that relays SSH (see README.md).
+hermes_ssh_gate: "172.31.250.10"
+# One gate port per target; the name must match the inventory short name.
+hermes_ssh_gate_ports:
+  mimir: 2201
+  beastyboi: 2202
+  huginn: 2203
+  bork: 2204

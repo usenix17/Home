@@ -1,0 +1,8 @@
+---
+- name: "Renew hermes cert"
+  ansible.builtin.systemd_service:
+    name: hermes-ssh-cert.service
+    state: started
+    daemon_reload: true
+  # Starting it without credentials would only fail; the timer task says so.
+  when: hermes_ssh_creds.results | map(attribute='stat.exists') | min
