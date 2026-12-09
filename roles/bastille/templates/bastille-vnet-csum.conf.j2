@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+# A bridge member appearing or going away (jail/VM start or stop) makes
+# if_bridge re-enable checksum offload on every jail; undo it.
+notify 100 {
+	match "system"		"IFNET";
+	match "subsystem"	"^(epair[0-9]+[ab]|e0[ab]_.+|tap[0-9]+|vmnet[0-9]+)$";
+	match "type"		"(ATTACH|DETACH)";
+	action "/usr/local/sbin/bastille-vnet-csum >/dev/null 2>&1 &";
+};

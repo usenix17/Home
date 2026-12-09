@@ -2,3 +2,8 @@
 - name: "Reload devfs rulesets"
   ansible.builtin.command: "service devfs restart"
   changed_when: true
+
+- name: "Restart devd"
+  ansible.builtin.service:
+    name: devd
+    state: restarted

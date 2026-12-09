@@ -1,0 +1,18 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# Turn TX checksum offload back off on every running VNET jail's vnet0.
+# if_bridge re-enables it on all members whenever a member joins or
+# leaves (jail or VM start/stop), which breaks jail -> local bhyve VM
+# TCP. devd runs this on those events (bastille-vnet-csum.conf).
+# Serialise bursts; the wait lets the bridge finish adding the member.
+[ "${1:-}" = locked ] || exec lockf -t 60 /var/run/bastille-vnet-csum.lock "$0" locked
+sleep {{ bastille_vnet_csum_delay }}
+jls name path | while read -r name path; do
+  case $path in {{ bastille_prefix }}/jails/*) ;; *) continue ;; esac
+  opts=$(jexec "$name" ifconfig vnet0 2>/dev/null | sed -n 's/.*options=[0-9a-f]*<\([^>]*\)>.*/\1/p' | head -n 1)
+  case ",$opts," in
+    *,TXCSUM,*|*,TXCSUM_IPV6,*|*,TSO4,*|*,TSO6,*)
+      jexec "$name" ifconfig vnet0 -txcsum -txcsum6 -tso -lro &&
+        logger -t bastille-vnet-csum "re-disabled checksum offload on $name vnet0" ;;
+  esac
+done

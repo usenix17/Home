@@ -27,3 +27,7 @@ bastille_conf_path: "/usr/local/etc/bastille/bastille.conf"
 bastille_devfs_rule_depth: 2
 # Extra ruleset 14 for jails that need tun/pf (Nebula, nrelay on beastyboi).
 bastille_devfs_net_ruleset: false
+
+# Seconds the devd hook waits after a bridge member event before re-disabling
+# jail checksum offload (lets `ifconfig bridge0 addm` complete).
+bastille_vnet_csum_delay: 3
