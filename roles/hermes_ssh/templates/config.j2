@@ -1,0 +1,21 @@
+# {{ ansible_managed }}
+# Each target is reached through the Hermes egress gate on its own port.
+{% for name, port in hermes_ssh_gate_ports.items() %}
+Host {{ name }} {{ name }}.starnix.net
+    HostName {{ hermes_ssh_gate }}
+    Port {{ port }}
+    HostKeyAlias {{ name }}.starnix.net
+
+{% endfor %}
+Host *
+    User {{ hermes_ssh_user }}
+    IdentityFile ~/.ssh/id_ed25519
+    CertificateFile ~/.ssh/id_ed25519-cert.pub
+    IdentitiesOnly yes
+    StrictHostKeyChecking yes
+    UserKnownHostsFile ~/.ssh/known_hosts
+    # One try per connection: failed logins get bork banned by Wazuh.
+    NumberOfPasswordPrompts 0
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    ConnectTimeout 10

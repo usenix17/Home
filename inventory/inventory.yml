@@ -87,6 +87,18 @@ all:
         selene.starnix.net:
         huginn.starnix.net:
 
+    # Hosts Hermes Agent may SSH into (roles/hermes_ssh), and the host that
+    # runs its cert signer.
+    hermes_ssh_targets:
+      hosts:
+        mimir.starnix.net:
+        beastyboi.starnix.net:
+        huginn.starnix.net:
+        bork.starnix.net:
+    hermes_ssh_signer:
+      hosts:
+        bork.starnix.net:
+
     omnios:
       hosts:
         omnios.starnix.net:

@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Renew Hermes Agent's 1h SSH certificate
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=20min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
