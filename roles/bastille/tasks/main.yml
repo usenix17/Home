@@ -88,6 +88,39 @@
     label: "{{ item.path | dirname | basename }}"
   tags: ["bastille_vnet_csum"]
 
+# The poststart hook only covers the jail being started: if_bridge then
+# re-enables offload on EVERY other member (its saved caps predate rc.conf).
+# Seen 2026-12-08 on mimir: an unbound restart on 12-05 left graylog and
+# minio with TXCSUM on, Graylog LDAP to ipa9 down for 3 days. A devd hook
+# re-asserts it on all VNET jails after each member join or leave.
+- name: "VNET jails: offload re-assert script"
+  ansible.builtin.template:
+    src: bastille-vnet-csum.sh.j2
+    dest: /usr/local/sbin/bastille-vnet-csum
+    owner: root
+    group: wheel
+    mode: "0755"
+  tags: ["bastille_vnet_csum"]
+
+- name: "Local devd config directory (read by the stock devd.conf)"
+  ansible.builtin.file:
+    path: /usr/local/etc/devd
+    state: directory
+    owner: root
+    group: wheel
+    mode: "0755"
+  tags: ["bastille_vnet_csum"]
+
+- name: "VNET jails: run it on bridge member events (devd)"
+  ansible.builtin.template:
+    src: bastille-vnet-csum.conf.j2
+    dest: /usr/local/etc/devd/bastille-vnet-csum.conf
+    owner: root
+    group: wheel
+    mode: "0644"
+  notify: "Restart devd"
+  tags: ["bastille_vnet_csum"]
+
 # Without depth >= 2 the jail rulesets hide nothing (see defaults).
 - name: "Let devfs rulesets follow nested includes"
   ansible.posix.sysctl:
