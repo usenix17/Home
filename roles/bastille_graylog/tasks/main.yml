@@ -221,6 +221,16 @@
     group: "{{ graylog_opensearch_gid }}"
   register: graylog_os_heap_cfg
 
+- name: "Configure Graylog logging (rotation, noise filters)"
+  ansible.builtin.template:
+    src: log4j2.xml.j2
+    dest: "{{ graylog_jail_root }}/usr/local/etc/graylog/log4j2.xml"
+    mode: "0644"
+    owner: root
+    group: wheel
+    validate: "xmllint --noout %s"
+  tags: ["graylog_logging"]
+
 - name: "Configure graylog.conf"
   ansible.builtin.lineinfile:
     path: "{{ graylog_jail_root }}{{ graylog_conf_path }}"

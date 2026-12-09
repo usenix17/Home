@@ -79,3 +79,8 @@ graylog_os_heap: "2g"
 graylog_os_java_home: "/usr/local/openjdk21"
 
 graylog_verify: true
+
+# server.log rotation (log4j2 RollingFile, gzipped). Graylog reloads
+# log4j2.xml on its own within 15 s, so no restart is needed.
+graylog_server_log_max_size: "100 MB"
+graylog_server_log_keep: 10
