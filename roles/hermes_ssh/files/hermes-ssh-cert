@@ -22,7 +22,7 @@ jq -n --rawfile k "$PUB" \
   '{public_key: $k, valid_principals: "hermes", cert_type: "user", ttl: "1h"}' \
   >"$TMP/sign.json"
 curl -sSf --max-time 20 -H @"$TMP/hdr" -X POST --data @"$TMP/sign.json" \
-  "$ADDR/v1/ssh-client-signer/sign/hermes" | jq -er .data.signed_key \
+  "$ADDR/v1/ssh-client-signer/sign/hermes" | jq -er '.data.signed_key | rtrimstr("\n")' \
   >"$TMP/cert"
 curl -sS --max-time 10 -H @"$TMP/hdr" -X POST \
   "$ADDR/v1/auth/token/revoke-self" >/dev/null || true

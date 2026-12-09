@@ -1,4 +1,6 @@
 {% for name in hermes_ssh_gate_ports %}
-{% set h = groups['hermes_ssh_targets'] | select('match', name ~ '\\.') | first %}
-{{ name }}.starnix.net {{ (hostvars[h].hermes_ssh_hostkey.content | b64decode).split()[:2] | join(' ') }}
+{% set hs = groups['hermes_ssh_targets'] | select('match', name ~ '\\.') | list %}
+{% if hs and hostvars[hs[0]].hermes_ssh_hostkey is defined %}
+{{ name }}.starnix.net {{ (hostvars[hs[0]].hermes_ssh_hostkey.content | b64decode).split()[:2] | join(' ') }}
+{% endif %}
 {% endfor %}

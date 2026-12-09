@@ -43,7 +43,8 @@ secret_id_accessor=<accessor>`.
 
 ## Run
 
-Always the whole group (the agent's `known_hosts` needs every target):
+Run the whole group: a target missing from the run (unreachable or
+`--limit`) drops out of the agent's `known_hosts` until the next full run.
 
 ```sh
 ansible-playbook playbooks/hermes_ssh.yml --check --diff

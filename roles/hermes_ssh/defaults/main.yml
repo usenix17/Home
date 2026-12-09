@@ -31,8 +31,10 @@ hermes_ssh_sudo_commands_extra: []
 # --- signer (bork) ---
 hermes_ssh_vault_addr: "https://vault.starnix.net"
 hermes_ssh_credentials_dir: "/etc/hermes-ssh"
-# Hermes' home directory on the host, and the container uid that owns it.
-hermes_ssh_agent_home: "/opt/containers/ollama/hermes/data/home"
+# Host path of the container user's passwd home (/opt/data inside the
+# container). OpenSSH reads ~/.ssh from passwd and ignores $HOME, which
+# Hermes sets to /opt/data/home.
+hermes_ssh_agent_home: "/opt/containers/ollama/hermes/data"
 hermes_ssh_agent_uid: 10000
 # The egress gate container that relays SSH (see README.md).
 hermes_ssh_gate: "172.31.250.10"

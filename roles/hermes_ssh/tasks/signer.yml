@@ -1,9 +1,11 @@
 ---
-- name: "Require host keys from every target (run without --limit)"
-  ansible.builtin.assert:
-    that: hostvars[item].hermes_ssh_hostkey is defined
-    fail_msg: "{{ item }} was not in this run; known_hosts needs every target"
+# A target missing from this run (unreachable, or --limit) drops out of
+# known_hosts until the next full run; the agent then refuses to connect.
+- name: "Warn about targets without a host key in this run"
+  ansible.builtin.debug:
+    msg: "No host key from {{ item }}: it is left out of known_hosts"
   loop: "{{ groups['hermes_ssh_targets'] }}"
+  when: hostvars[item].hermes_ssh_hostkey is not defined
 
 - name: "Credentials directory (role_id, secret_id placed by the operator)"
   ansible.builtin.file:
@@ -43,6 +45,8 @@
   loop:
     - {f: id_ed25519, m: "0600"}
     - {f: id_ed25519.pub, m: "0644"}
+  # The key is not generated in check mode.
+  when: not ansible_check_mode
 
 - name: "Agent ssh config and pinned host keys"
   ansible.builtin.template:
