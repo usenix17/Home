@@ -18,3 +18,7 @@
 - name: "Start jail services"
   ansible.builtin.command: "bastille cmd {{ bw_jail_name }} sh -c 'service sshd start; service rsyslogd start; service borgwarehouse start; true'"
   changed_when: true
+
+- name: "Restart node_exporter in jail"
+  ansible.builtin.command: "bastille service {{ bw_jail_name }} node_exporter restart"
+  changed_when: true

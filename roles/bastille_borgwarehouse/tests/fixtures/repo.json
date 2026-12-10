@@ -1,0 +1,9 @@
+[
+  {"id": 4, "alias": "Jason", "repositoryName": "06bc1298", "status": false,
+   "lastSave": 1791300909, "alert": 604800, "storageSize": 1000,
+   "storageUsed": 180759197, "sshPublicKey": "ssh-ed25519 AAAA test",
+   "comment": "", "appendOnlyMode": false},
+  {"id": 7, "alias": "new \"repo\"", "repositoryName": "deadbeef", "status": true,
+   "lastSave": 0, "alert": 0, "storageSize": 10, "storageUsed": 0,
+   "sshPublicKey": "ssh-ed25519 AAAA test2", "comment": "", "appendOnlyMode": false}
+]

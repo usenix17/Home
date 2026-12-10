@@ -1,0 +1,39 @@
+---
+# Last-backup / storage metrics for Prometheus via node_exporter's textfile
+# collector. repo.json is the app's own record of each repo's last save.
+
+- name: "Install the metrics exporter script"
+  ansible.builtin.copy:
+    src: bw-metrics.sh
+    dest: "{{ bw_jail_root }}{{ bw_libexec }}/metrics"
+    mode: "0755"
+    owner: root
+    group: wheel
+
+- name: "Textfile collector directory"
+  ansible.builtin.file:
+    path: "{{ bw_jail_root }}{{ bw_textfile_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: "Refresh metrics every 5 minutes"
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (roles/bastille_borgwarehouse)
+      SHELL=/bin/sh
+      PATH=/usr/local/bin:/usr/bin:/bin
+      */5 * * * * root {{ bw_libexec }}/metrics {{ bw_app_dir }}/config/repo.json {{ bw_textfile_dir }}/borgwarehouse.prom
+    dest: "{{ bw_jail_root }}/etc/cron.d/borgwarehouse-metrics"
+    mode: "0644"
+    owner: root
+    group: wheel
+
+- name: "Configure node_exporter"
+  community.general.sysrc:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    path: "{{ bw_jail_root }}/etc/rc.conf"
+  loop:
+    - { name: node_exporter_enable, value: "YES" }
+    - { name: node_exporter_textfile_dir, value: "{{ bw_textfile_dir }}" }
+  notify: "Restart node_exporter in jail"

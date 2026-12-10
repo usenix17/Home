@@ -8,3 +8,6 @@
 
 - name: "Runtime services"
   ansible.builtin.import_tasks: services.yml
+
+- name: "Metrics"
+  ansible.builtin.import_tasks: metrics.yml

@@ -86,3 +86,8 @@ bw_cronjob_key: "{{ vault_bw_cronjob_key | default('') }}"
 bw_setup_secret: "{{ vault_bw_setup_secret | default('') }}"
 bw_smtp_password: "{{ vault_bw_smtp_password | default('') }}"
 bw_oidc_client_secret: "{{ vault_bw_oidc_client_secret | default('') }}"
+
+# --- Metrics -------------------------------------------------------------------
+# node_exporter in the jail, scraped by the cluster Prometheus
+# (ArgoCD applications/monitoring/borgwarehouse-jason-alerts.yaml).
+bw_textfile_dir: "/var/db/node_exporter"
