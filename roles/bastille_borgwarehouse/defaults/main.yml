@@ -1,0 +1,10 @@
+---
+# BorgWarehouse for Jason in a Bastille VNET jail on mimir. Repos and app
+# state live on the Vault pool (sanoid `backup` template in roles/zfs).
+# See README.md and docs/superpowers/specs/2026-12-10-borgwarehouse-jason-jail-design.md.
+
+bw_dataset_parent: "Vault/borgwarehouse-jason"
+bw_dataset_repos: "{{ bw_dataset_parent }}/repos"
+bw_dataset_config: "{{ bw_dataset_parent }}/config"
+bw_mount_repos: "/mnt/{{ bw_dataset_repos }}"
+bw_mount_config: "/mnt/{{ bw_dataset_config }}"
