@@ -30,6 +30,7 @@ bw_packages:
   - python3
   - gmake
   - node_exporter
+  - rsyslog
 
 # Upstream image user: uid/gid 1001, home /home/borgwarehouse. The helper
 # scripts hard-code that home.

@@ -5,3 +5,6 @@
 
 - name: "BorgWarehouse application"
   ansible.builtin.import_tasks: app.yml
+
+- name: "Runtime services"
+  ansible.builtin.import_tasks: services.yml

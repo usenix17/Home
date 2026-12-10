@@ -1,0 +1,134 @@
+---
+# Runtime: env file, launcher, rc.d service, sshd, cron, log shipping.
+
+- name: "Refuse to deploy without the run-time secrets"
+  ansible.builtin.assert:
+    that:
+      - bw_better_auth_secret | length >= 32
+      - bw_cronjob_key | length >= 32
+      - bw_setup_secret | length >= 16
+      - bw_smtp_password | length > 0
+    fail_msg: >-
+      Pass vault_bw_better_auth_secret, vault_bw_cronjob_key,
+      vault_bw_setup_secret and vault_bw_smtp_password (OpenBao
+      secret/cluster/borgwarehouse-jason) with -e @file.
+    quiet: true
+  no_log: true
+
+- name: "Config directories in the jail"
+  ansible.builtin.file:
+    path: "{{ bw_jail_root }}{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ bw_libexec }}"
+    - /usr/local/etc/rc.d
+    - /usr/local/etc/newsyslog.conf.d
+    - /etc/cron.d
+    - /etc/syslog.d
+
+- name: "Install the launcher and cron helper"
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ bw_jail_root }}{{ bw_libexec }}/{{ item.dest }}"
+    mode: "0755"
+    owner: root
+    group: wheel
+  loop:
+    - { src: run.sh.j2, dest: run }
+    - { src: cron.sh.j2, dest: cron }
+  notify: "Restart BorgWarehouse in jail"
+
+# Readable by the app user: the launcher runs as it after daemon(8) drops
+# privileges, and the app holds these values in its environment anyway.
+- name: "Environment file (secrets)"
+  ansible.builtin.template:
+    src: borgwarehouse.env.j2
+    dest: "{{ bw_jail_root }}{{ bw_env_file }}"
+    mode: "0640"
+    owner: root
+    group: "{{ bw_uid }}"
+  no_log: true
+  notify: "Restart BorgWarehouse in jail"
+
+- name: "Service script (rc.d)"
+  ansible.builtin.template:
+    src: borgwarehouse.rc.j2
+    dest: "{{ bw_jail_root }}/usr/local/etc/rc.d/borgwarehouse"
+    mode: "0755"
+    owner: root
+    group: wheel
+  notify: "Restart BorgWarehouse in jail"
+
+- name: "Rotate the app log"
+  ansible.builtin.copy:
+    content: "{{ bw_log }}  644  7  1000  *  JC  /var/run/borgwarehouse.pid\n"
+    dest: "{{ bw_jail_root }}/usr/local/etc/newsyslog.conf.d/borgwarehouse.conf"
+    mode: "0644"
+    owner: root
+    group: wheel
+
+# The app owns authorized_keys; only create it, never template it.
+- name: "Create authorized_keys if missing"
+  ansible.builtin.copy:
+    content: ""
+    dest: "{{ bw_jail_root }}{{ bw_home }}/.ssh/authorized_keys"
+    force: false
+    mode: "0600"
+    owner: "{{ bw_uid }}"
+    group: "{{ bw_uid }}"
+
+- name: "Configure sshd (upstream BorgWarehouse policy)"
+  ansible.builtin.template:
+    src: sshd_config.j2
+    dest: "{{ bw_jail_root }}/etc/ssh/sshd_config"
+    mode: "0644"
+    owner: root
+    group: wheel
+    validate: "/usr/sbin/sshd -t -f %s"
+  notify: "Restart sshd in jail"
+
+- name: "Hourly status and storage jobs"
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (roles/bastille_borgwarehouse)
+      SHELL=/bin/sh
+      PATH=/usr/local/bin:/usr/bin:/bin
+      0 * * * * root {{ bw_libexec }}/cron status >/dev/null 2>&1
+      5 * * * * root {{ bw_libexec }}/cron storage >/dev/null 2>&1
+    dest: "{{ bw_jail_root }}/etc/cron.d/borgwarehouse"
+    mode: "0644"
+    owner: root
+    group: wheel
+
+- name: "Configure the rsyslog relay to Graylog"
+  ansible.builtin.template:
+    src: rsyslog.conf.j2
+    dest: "{{ bw_jail_root }}/usr/local/etc/rsyslog.conf"
+    mode: "0644"
+    owner: root
+    group: wheel
+  notify: "Restart rsyslogd in jail"
+
+- name: "Point the jail's syslogd at the relay"
+  ansible.builtin.copy:
+    content: "# Managed by Ansible (roles/bastille_borgwarehouse)\n*.* @127.0.0.1:10514\n"
+    dest: "{{ bw_jail_root }}/etc/syslog.d/graylog.conf"
+    mode: "0644"
+    owner: root
+    group: wheel
+  notify: "Restart syslogd in jail"
+
+- name: "Enable services at jail boot"
+  community.general.sysrc:
+    name: "{{ item }}"
+    value: "YES"
+    path: "{{ bw_jail_root }}/etc/rc.conf"
+  loop:
+    - sshd_enable
+    - borgwarehouse_enable
+    - rsyslogd_enable
+  notify: "Start jail services"
+
+- name: "Flush handlers so services run before verification"
+  ansible.builtin.meta: flush_handlers

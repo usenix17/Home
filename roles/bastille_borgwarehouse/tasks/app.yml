@@ -42,7 +42,7 @@
   when: bw_install_needed
   changed_when: true
 
-- name: "Compile better-sqlite3 {{ bw_better_sqlite3_version }} for FreeBSD in the jail"
+- name: "Compile better-sqlite3 for FreeBSD in the jail"
   ansible.builtin.command: >-
     bastille cmd {{ bw_jail_name }} sh -euc '
     rm -rf /tmp/bsq && mkdir /tmp/bsq && cd /tmp/bsq &&
