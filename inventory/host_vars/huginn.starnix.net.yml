@@ -6,9 +6,10 @@ bastille_zfs_zpool: "zroot"
 bastille_release: "15.1-RELEASE"
 
 # huginn's BX500 SSD collapsed to ~15 IOPS under Suricata's eve.json writes
-# with TRIM never enabled (2026-12-09). Keep the heavy writers off until the
-# disk is trimmed or replaced and re-measured; Zeek and fluent-bit stay up.
-nsm_suricata_enabled: false
+# with TRIM never enabled (2026-12-09). After a full trim it is back to
+# sub-millisecond writes; Suricata returns with the slimmer eve.json output.
+# ntopng stays off until the disk has been watched under Suricata alone.
+nsm_suricata_enabled: true
 nsm_ntopng_enabled: false
 freebsd_zpool_autotrim:
   - zroot
