@@ -288,3 +288,19 @@
     group: "wheel"
     mode: "0440"
     validate: "/usr/local/sbin/visudo -cf %s"
+
+# --- ZFS ---
+
+- name: "Read autotrim on SSD pools"
+  ansible.builtin.command: "zpool get -H -o value autotrim {{ item }}"
+  register: freebsd_autotrim
+  changed_when: false
+  loop: "{{ freebsd_zpool_autotrim }}"
+
+- name: "Enable autotrim on SSD pools"
+  ansible.builtin.command: "zpool set autotrim=on {{ item.item }}"
+  changed_when: true
+  when: item.stdout != "on"
+  loop: "{{ freebsd_autotrim.results }}"
+  loop_control:
+    label: "{{ item.item }}"

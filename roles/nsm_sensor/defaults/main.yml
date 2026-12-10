@@ -12,6 +12,12 @@ nsm_graylog_host: "graylog.starnix.net"
 nsm_graylog_gelf_port: 12201
 nsm_gelf_source: "{{ inventory_hostname }}"
 
+# --- services ---
+# Set false to keep a service installed and configured but stopped and off at
+# boot (e.g. while the sensor's disk cannot keep up).
+nsm_ntopng_enabled: true
+nsm_suricata_enabled: true
+
 # --- ntopng ---
 ntopng_https_port: 443
 ntopng_local_networks: "192.168.0.0/16,172.16.0.0/12,10.0.0.0/8"
@@ -38,6 +44,19 @@ suricata_suppress:
   - 2231001   # SURICATA QUIC error on data
   - 2221010   # SURICATA HTTP unable to match response to request
   - 2210044   # SURICATA STREAM Packet with invalid timestamp
+  - 2221034   # SURICATA HTTP Request unrecognized authorization method
+  - 2221035   # SURICATA HTTP Request excessive header repetition
+  - 2221036   # SURICATA HTTP Response excessive header repetition
+# eve.json app-layer types to switch off. Only bare list entries in the stock
+# suricata.yaml (`- quic`, `- mdns:`) can be listed here, not ones with
+# nested options. QUIC and mDNS were ~75% of eve volume on huginn.
+suricata_eve_disabled_types:
+  - quic
+  - mdns
+# Bytes eve.json buffers before each write; 0 writes every event at once.
+suricata_eve_buffer_size: 65536
+# fast.log duplicates the alerts already in eve.json.
+suricata_fast_log: false
 
 # --- Zeek ---
 zeek_nodecfg: "/usr/local/etc/node.cfg"

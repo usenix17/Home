@@ -44,17 +44,17 @@
     group: wheel
     mode: "0755"
 
-- name: "Enable ntopng at boot"
+- name: "Set ntopng boot state and config path"
   community.general.sysrc:
     name: "{{ item.name }}"
     value: "{{ item.value }}"
     state: present
   loop:
-    - { name: "ntopng_enable", value: "YES" }
+    - { name: "ntopng_enable", value: "{{ 'YES' if nsm_ntopng_enabled else 'NO' }}" }
     - { name: "ntopng_flags", value: "{{ ntopng_conf }}" }
 
 - name: "ntopng service"
   ansible.builtin.service:
     name: ntopng
-    enabled: true
-    state: started
+    enabled: "{{ nsm_ntopng_enabled }}"
+    state: "{{ 'started' if nsm_ntopng_enabled else 'stopped' }}"
