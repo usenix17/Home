@@ -8,3 +8,50 @@ bw_dataset_repos: "{{ bw_dataset_parent }}/repos"
 bw_dataset_config: "{{ bw_dataset_parent }}/config"
 bw_mount_repos: "/mnt/{{ bw_dataset_repos }}"
 bw_mount_config: "/mnt/{{ bw_dataset_config }}"
+
+# --- Jail ----------------------------------------------------------------
+bw_jail_name: "borgwarehouse-jason"
+bw_jail_ip: "192.168.1.152"
+bw_jail_cidr: "24"
+bw_jail_gateway: "192.168.1.1"
+bw_release: "{{ bastille_release | default('15.1-RELEASE') }}"
+bw_jail_dir: "{{ bastille_prefix | default('/usr/local/bastille') }}/jails/{{ bw_jail_name }}"
+bw_jail_root: "{{ bw_jail_dir }}/root"
+
+bw_packages:
+  - node24
+  - npm-node24
+  - py312-borgbackup
+  - bash
+  - jq
+  - gsed
+  - coreutils
+  - curl
+  - python3
+  - gmake
+  - node_exporter
+
+# Upstream image user: uid/gid 1001, home /home/borgwarehouse. The helper
+# scripts hard-code that home.
+bw_user: "borgwarehouse"
+bw_uid: 1001
+bw_home: "/home/borgwarehouse"
+bw_app_dir: "{{ bw_home }}/app"
+
+# GNU tools the upstream helper scripts assume, shimmed ahead of PATH for
+# the app (BSD du reports 512-byte blocks; BSD sed -i/stat -c differ).
+bw_gnu_shim_dir: "/usr/local/libexec/borgwarehouse/gnubin"
+bw_gnu_shim:
+  sed: gsed
+  stat: gstat
+  du: gdu
+
+# --- Application artifact ---------------------------------------------------
+# Built on Linux by files/build-standalone.sh (Next.js has no FreeBSD SWC).
+# Rebuild and bump the checksum on upgrade. The jail compiles better-sqlite3
+# itself (no FreeBSD prebuild; v13 has no install hook).
+bw_version: "3.8.1"
+bw_artifact_local: "{{ playbook_dir }}/../.artifacts/borgwarehouse-{{ bw_version }}-standalone.tar.gz"
+bw_artifact_sha256: "2348bc82688972b583ad566ba0342c1976b0e5654b5da745333ce9fe22e4b8f5"
+bw_better_sqlite3_version: "13.1.1"
+bw_better_sqlite3_dir: "{{ bw_app_dir }}/node_modules/.pnpm/better-sqlite3@{{ bw_better_sqlite3_version }}/node_modules/better-sqlite3"
