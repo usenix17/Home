@@ -4,13 +4,13 @@
     name: suricata
     state: present
 
-- name: "Enable Suricata at boot on the mirror interfaces"
+- name: "Set Suricata boot state and mirror interfaces"
   community.general.sysrc:
     name: "{{ item.name }}"
     value: "{{ item.value }}"
     state: present
   loop:
-    - { name: "suricata_enable", value: "YES" }
+    - { name: "suricata_enable", value: "{{ 'YES' if nsm_suricata_enabled else 'NO' }}" }
     - { name: "suricata_interface", value: "{{ nsm_mirror_interfaces | join(' ') }}" }
 
 # Mirror ports carry VLAN-tagged frames with offload-cleared checksums; capture
@@ -42,6 +42,30 @@
       {% endfor %}
   notify: "restart suricata"
 
+- name: "Switch off noisy eve.json types in suricata.yaml"
+  ansible.builtin.replace:
+    path: "{{ suricata_yaml }}"
+    regexp: '^( +)- {{ item }}:?$'
+    replace: '\1# - {{ item }}  # disabled by nsm_sensor'
+  loop: "{{ suricata_eve_disabled_types }}"
+  notify: "restart suricata"
+
+- name: "Buffer eve.json writes in suricata.yaml"
+  ansible.builtin.replace:
+    path: "{{ suricata_yaml }}"
+    regexp: '^      #?buffer-size: \d+$'
+    replace: "      buffer-size: {{ suricata_eve_buffer_size }}"
+    after: '  - eve-log:'
+    before: '#prefix:'
+  notify: "restart suricata"
+
+- name: "Turn fast.log on or off in suricata.yaml"
+  ansible.builtin.replace:
+    path: "{{ suricata_yaml }}"
+    regexp: '^(  - fast:\n      enabled: )(yes|no)$'
+    replace: "\\g<1>{{ 'yes' if suricata_fast_log else 'no' }}"
+  notify: "restart suricata"
+
 - name: "Suricata log rotation (newsyslog)"
   ansible.builtin.copy:
     src: newsyslog-suricata.conf
@@ -70,8 +94,8 @@
   ansible.builtin.command: "suricata -T -c {{ suricata_yaml }}"
   changed_when: false
 
-- name: "Enable + start Suricata"
+- name: "Suricata service state"
   ansible.builtin.service:
     name: suricata
-    enabled: true
-    state: started
+    enabled: "{{ nsm_suricata_enabled }}"
+    state: "{{ 'started' if nsm_suricata_enabled else 'stopped' }}"

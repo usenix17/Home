@@ -6,3 +6,7 @@ freebsd_require_pkgbase: true
 # FreeIPA users allowed to log in (sssd simple access). Empty keeps the
 # fleet default of letting every FreeIPA user in.
 freebsd_sssd_allow_users: []
+
+# ZFS pools on SSDs that should TRIM freed blocks continuously. A DRAM-less
+# SSD that is never trimmed slows to a crawl on writes (huginn, 2026-12-09).
+freebsd_zpool_autotrim: []
