@@ -1,0 +1,5 @@
+---
+
+# zroot is a single Apple SSD (SM0256F); keep it trimmed.
+freebsd_zpool_autotrim:
+  - zroot
