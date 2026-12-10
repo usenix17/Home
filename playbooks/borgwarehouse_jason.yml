@@ -1,0 +1,14 @@
+---
+# Jason's BorgWarehouse jail on mimir (FreeBSD 15, Bastille), repos on Vault.
+#
+# Build the app bundle first (roles/bastille_borgwarehouse/files/
+# build-standalone.sh .artifacts). Secrets come from OpenBao at run time
+# (never committed):
+#   ansible-playbook playbooks/borgwarehouse_jason.yml -e @/path/to/bw-secrets.yml
+# See roles/bastille_borgwarehouse/README.md. Add --check --diff for a dry run.
+
+- name: "BorgWarehouse jail for Jason on mimir"
+  hosts: "mimir.starnix.net"
+  become: true
+  roles:
+    - role: "bastille_borgwarehouse"
