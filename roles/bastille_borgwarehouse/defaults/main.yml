@@ -64,7 +64,7 @@ bw_libexec: "/usr/local/libexec/borgwarehouse"
 bw_log: "/var/log/borgwarehouse.log"
 bw_fqdn: "borg.starnix.net"          # what Jason's borg connects to
 bw_ssh_port_public: 2222              # WAN port shown in generated commands
-bw_public_url: "https://jason.borg.starnix.net"
+bw_public_url: "https://jason-borg.starnix.net"
 bw_oidc_issuer: "https://auth.starnix.net/application/o/borgwarehouse-jason/"
 bw_oidc_client_id: "borgwarehouse-jason"
 # Set true only after Jason has linked Authentik (else he is locked out).

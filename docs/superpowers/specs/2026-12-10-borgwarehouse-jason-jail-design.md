@@ -11,7 +11,7 @@ mimir's `Backup` pool over NFS), reached through a UDM port forward.
 
 Give him his own BorgWarehouse instance, native on FreeBSD in a Bastille
 jail on mimir, with his repos on the new `Vault` pool. The web UI is public
-at `https://jason.borg.starnix.net` through the Cloudflare tunnel, with
+at `https://jason-borg.starnix.net` through the Cloudflare tunnel, with
 Authentik SSO. Borg traffic keeps using the existing port forward,
 repointed at the jail.
 
@@ -23,7 +23,7 @@ him a web UI he can reach from outside.
 
 - A BorgWarehouse instance in a jail on mimir, serving only Jason.
 - His repo storage on a dataset in `Vault`.
-- Web UI at `https://jason.borg.starnix.net` via the Cloudflare tunnel.
+- Web UI at `https://jason-borg.starnix.net` via the Cloudflare tunnel.
 - Sign-in through Authentik (generic OIDC) against his FreeIPA account,
   with password login disabled once his account is linked.
 - Both of his existing repos moved over with history intact, each with its
@@ -62,8 +62,11 @@ him a web UI he can reach from outside.
 - A separate instance for Jason only; the Kubernetes instance stays for the
   operator.
 - Borg keeps using a UDM port forward (no Nebula, no cloudflared on his side).
-- Web UI exposed through Cloudflare at `jason.borg.starnix.net`; the name in
+- Web UI exposed through Cloudflare at `jason-borg.starnix.net`; the name in
   the hostname is acceptable in public git.
+  (Originally `jason.borg.starnix.net`; changed 2026-12-10 because
+  Cloudflare's free edge certificate covers only one level below
+  `starnix.net`.)
 - Sign-in via OIDC/LDAP if possible; OIDC through Authentik it is. Jason has
   a FreeIPA account already linked in Authentik.
 - Move both of Jason's repos.
@@ -82,7 +85,7 @@ him a web UI he can reach from outside.
 - OIDC (docs: https://borgwarehouse.com/docs/admin-manual/oauth-oidc/):
   env `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_ISSUER_URL`
   (`https://auth.starnix.net/application/o/<slug>/`), `OIDC_PROVIDER_NAME`.
-  Callback `https://jason.borg.starnix.net/api/auth/callback/oidc`; scopes
+  Callback `https://jason-borg.starnix.net/api/auth/callback/oidc`; scopes
   `openid email profile`. OIDC cannot create accounts: a local account with
   the same email must exist, and the user links the provider under Account
   Settings, Linked accounts. `DISABLE_PASSWORD_LOGIN=true` only after linking.
@@ -118,8 +121,9 @@ him a web UI he can reach from outside.
 - New role `bastille_borgwarehouse` and playbook, modelled on
   `bastille_graylog` / `bastille_watcher`. VNET jail on mimir's LAN bridge
   with its own free `192.168.1.x` address and a LAN A record for the jail in
-  `dns/starnix.net.zone`. `jason.borg.starnix.net` itself is a Cloudflare
-  tunnel hostname, not a zone-file record.
+  `dns/starnix.net.zone` (`borgjason`). `jason-borg.starnix.net` is the
+  tunnel hostname; the zone carries `jason-borg CNAME cf` so LAN clients
+  reach it the same way (as for `log`).
 - Dataset `Vault/borgwarehouse-jason` (child datasets for `repos` and app
   state are fine), nullfs-mounted into the jail. `Vault` itself gets a
   sanoid entry with the `backup` template (7 daily, recursive as needed).
@@ -152,7 +156,7 @@ him a web UI he can reach from outside.
 
 - Env: `FQDN` (the public hostname Jason's borg uses), `SSH_SERVER_PORT=2222`
   (the WAN port shown in generated commands), `BETTER_AUTH_URL=
-  https://jason.borg.starnix.net`, `BETTER_AUTH_SECRET`, `CRONJOB_KEY`,
+  https://jason-borg.starnix.net`, `BETTER_AUTH_SECRET`, `CRONJOB_KEY`,
   `OIDC_*`, `DISABLE_INTEGRATIONS=true`, `NEXT_TELEMETRY_DISABLED=1`.
   `DISABLE_PASSWORD_LOGIN=true` is set only after the account is linked.
 - The upstream cron (status + storage jobs, hit with `CRONJOB_KEY`) runs from
@@ -170,7 +174,7 @@ him a web UI he can reach from outside.
   existing blueprint pattern. Watch the known `email_verified` mapping
   gotcha (see Semaphore/Warpgate notes); better-auth trusts the `oidc`
   provider for linking, so it should not block, but verify.
-- Tunnel route `jason.borg.starnix.net` -> `http://<jail-ip>:3000` in
+- Tunnel route `jason-borg.starnix.net` -> `http://<jail-ip>:3000` in
   `applications/cloudflare/cloudflare.yaml`. Check the cloudflared egress
   policy allows that LAN destination.
 
@@ -220,7 +224,7 @@ him a web UI he can reach from outside.
 
 ## Success criteria
 
-- `https://jason.borg.starnix.net` loads with a valid cert; SSO through
+- `https://jason-borg.starnix.net` loads with a valid cert; SSO through
   Authentik signs Jason in; password login is disabled; someone not in the
   binding is refused.
 - Jason's backup over WAN tcp/2222 succeeds against the jail; the repo shows
