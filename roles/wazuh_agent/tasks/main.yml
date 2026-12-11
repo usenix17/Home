@@ -50,6 +50,18 @@
       tags: ["wazuh_agent_groups"]
   tags: ["wazuh_agent_groups"]
 
+# The FreeBSD hosts' ossec.conf points rootcheck at a cis_freebsd15.yml
+# that does not exist (and rootcheck only reads .txt audit files), so every
+# start logs a warning. FreeBSD SCA comes from the freebsd group instead.
+- name: "Drop the dead cis_freebsd15.yml rootcheck entry"
+  ansible.builtin.lineinfile:
+    path: "{{ wazuh_agent_conf }}"
+    regexp: '^\s*<system_audit>.*/cis_freebsd15\.yml</system_audit>\s*$'
+    state: absent
+  when: ansible_os_family == "FreeBSD"
+  tags: ["wazuh_agent_groups"]
+  notify: "restart wazuh-agent"
+
 - name: "Check whether the agent is already registered"
   ansible.builtin.stat:
     path: "{{ wazuh_agent_dir }}/etc/client.keys"
