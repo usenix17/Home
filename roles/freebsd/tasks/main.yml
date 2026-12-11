@@ -304,3 +304,65 @@
   loop: "{{ freebsd_autotrim.results }}"
   loop_control:
     label: "{{ item.item }}"
+
+# --- Mirrored swap ---
+
+- name: "Load geom_mirror at boot"
+  community.general.sysrc:
+    name: geom_mirror_load
+    value: "YES"
+    path: /boot/loader.conf
+  when: freebsd_swap_mirrors | length > 0
+
+- name: "Check whether geom_mirror is loaded"
+  ansible.builtin.command: "kldstat -q -m g_mirror"
+  register: freebsd_kld_mirror
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  when: freebsd_swap_mirrors | length > 0
+
+- name: "Load geom_mirror now"
+  ansible.builtin.command: "kldload geom_mirror"
+  changed_when: true
+  when: freebsd_swap_mirrors | length > 0 and freebsd_kld_mirror.rc != 0
+
+- name: "List existing gmirror devices"
+  ansible.builtin.command: "gmirror status -s"
+  register: freebsd_gmirror_status
+  changed_when: false
+  check_mode: false
+  when: freebsd_swap_mirrors | length > 0
+
+- name: "Create swap mirrors"
+  ansible.builtin.command: >-
+    gmirror label -b load {{ item.name }} {{ item.providers | map('regex_replace', '^', '/dev/') | join(' ') }}
+  loop: "{{ freebsd_swap_mirrors }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: freebsd_gmirror_status.stdout | default('') is not search('mirror/' ~ item.name ~ '\\s')
+  changed_when: true
+
+- name: "Swap mirrors in fstab"
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: '^/dev/mirror/{{ item.name }}\s'
+    line: "/dev/mirror/{{ item.name }}\tnone\tswap\tsw\t0\t0"
+  loop: "{{ freebsd_swap_mirrors }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: "Read active swap devices"
+  ansible.builtin.command: "swapctl -l"
+  register: freebsd_swapctl
+  changed_when: false
+  check_mode: false
+  when: freebsd_swap_mirrors | length > 0
+
+- name: "Enable swap mirrors now"
+  ansible.builtin.command: "swapon /dev/mirror/{{ item.name }}"
+  loop: "{{ freebsd_swap_mirrors }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: freebsd_swapctl.stdout | default('') is not search('/dev/mirror/' ~ item.name ~ '\\s')
+  changed_when: true

@@ -10,3 +10,9 @@ freebsd_sssd_allow_users: []
 # ZFS pools on SSDs that should TRIM freed blocks continuously. A DRAM-less
 # SSD that is never trimmed slows to a crawl on writes (huginn, 2026-12-09).
 freebsd_zpool_autotrim: []
+
+# Mirrored swap from spare swap partitions (gmirror, one device per pair) so a
+# failing disk can't take swapped-out pages with it. Each item:
+#   { name: swap0, providers: [da3p1, da7p1] }
+# Provider names are only used at creation; gmirror finds members by metadata.
+freebsd_swap_mirrors: []
