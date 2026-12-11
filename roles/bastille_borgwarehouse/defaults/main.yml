@@ -97,8 +97,7 @@ bw_textfile_dir: "/var/db/node_exporter"
 # pf in a VNET jail needs /dev/pf: devfs ruleset 14 (bastille_net), which
 # roles/bastille defines when the host sets bastille_devfs_net_ruleset.
 bw_devfs_ruleset: 14
-bw_jail_boot_securelevel: 1     # pf loads its rules at this level...
-bw_jail_securelevel: 2          # ...then the jail's rc raises it to this
+bw_jail_securelevel: 1          # 2 blocks pf table writes (sshguard bans)
 bw_sshguard_threshold: 30       # about 3 failures
 bw_sshguard_block_time: 120     # seconds; sshguard grows this per repeat
 bw_sshguard_detection_time: 1800

@@ -16,24 +16,24 @@
     backrefs: true
   notify: "Restart the BorgWarehouse jail"
 
-# pf won't load rules at securelevel >= 2, so the jail starts at 1 and its
-# own rc raises it after pf (rc.d/securelevel REQUIREs pf), as in triage.
-- name: "Start the jail at securelevel {{ bw_jail_boot_securelevel }}"
+# At securelevel 2 pf refuses table writes too, so sshguard could not ban.
+# The jail stays at 1; in a jail, 2 would only add a pf lock.
+- name: "Run the jail at securelevel {{ bw_jail_securelevel }}"
   ansible.builtin.lineinfile:
     path: "{{ bw_jail_dir }}/jail.conf"
     regexp: '^(\s*)securelevel\s*=.*;'
-    line: '\1securelevel = {{ bw_jail_boot_securelevel }};'
+    line: '\1securelevel = {{ bw_jail_securelevel }};'
     backrefs: true
   notify: "Restart the BorgWarehouse jail"
 
-- name: "Raise the securelevel from the jail's rc, after pf"
+- name: "Keep the jail's rc from raising the securelevel"
   community.general.sysrc:
-    name: "{{ item.name }}"
-    value: "{{ item.value }}"
+    name: "{{ item }}"
     path: "{{ bw_jail_root }}/etc/rc.conf"
+    state: absent
   loop:
-    - { name: "kern_securelevel_enable", value: "YES" }
-    - { name: "kern_securelevel", value: "{{ bw_jail_securelevel }}" }
+    - kern_securelevel_enable
+    - kern_securelevel
   notify: "Restart the BorgWarehouse jail"
 
 - name: "Install the jail pf.conf"
