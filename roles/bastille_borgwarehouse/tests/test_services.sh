@@ -16,6 +16,15 @@ code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "http://$IP:3000/")
 case $code in 200|307|308) r=0 ;; *) r=1 ;; esac
 result "web UI answers on :3000 ($code)" "$r"
 
+# Password sign-in is off (SSO only). The flag only closes the email
+# route; better-auth's username route ignores it, so no password may exist.
+code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' -H 'Content-Type: application/json' \
+  -H "Origin: https://jason-borg.starnix.net" \
+  --data '{"email":"nobody@example.invalid","password":"not-a-real-password-123"}' \
+  "http://$IP:3000/api/auth/sign-in/email")
+r=1; [ "$code" = 400 ] && r=0
+result "email/password sign-in disabled ($code)" "$r"
+
 # A password-only attempt must be refused before any password prompt.
 out=$(ssh -o BatchMode=yes -o PubkeyAuthentication=no -o ConnectTimeout=5 \
   -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
@@ -32,6 +41,15 @@ for want in 'allowusers borgwarehouse' 'passwordauthentication no' \
   printf '%s\n' "$cfg" | grep -qx "$want"
   result "sshd -T: $want" $?
 done
+
+# shellcheck disable=SC2016  # $1 and the SQL are for the jail's node
+creds=$(remote "sudo -n jexec -U borgwarehouse $JAIL /usr/local/bin/node -e '
+const D = require(\"/home/borgwarehouse/app/node_modules/.pnpm/better-sqlite3@13.1.1/node_modules/better-sqlite3\");
+const c = new D(\"/home/borgwarehouse/app/config/better_auth.sqlite\", {readonly: true});
+console.log(c.prepare(\"select count(*) n from account where providerId = ?\").get(\"credential\").n);
+'" 2>/dev/null)
+r=1; [ "$creds" = 0 ] && r=0
+result "no stored password for any account (${creds:-?})" "$r"
 
 env=$(remote "sudo -n bastille cmd $JAIL sh -c 'procstat -e \$(pgrep -u borgwarehouse node)'" 2>/dev/null)
 printf '%s' "$env" | grep -q 'gnubin'

@@ -68,8 +68,9 @@ bw_ssh_port_public: 2222              # WAN port shown in generated commands
 bw_public_url: "https://jason-borg.starnix.net"
 bw_oidc_issuer: "https://auth.starnix.net/application/o/borgwarehouse-jason/"
 bw_oidc_client_id: "borgwarehouse-jason"
-# Set true only after Jason has linked Authentik (else he is locked out).
-bw_disable_password_login: false
+# SSO only. Jason's Authentik login is linked; the operator has no UI
+# access (single account). The app ignores this unless OIDC is set.
+bw_disable_password_login: true
 # Same sender as the Kubernetes instance (ArgoCD applications/borgwarehouse).
 bw_smtp_from: "info@starnix.net"
 bw_smtp_host: "smtp.gmail.com"
