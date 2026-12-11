@@ -1,0 +1,83 @@
+---
+# sshguard inside the jail, blocking with the jail's own pf. The host's pf
+# does not filter bridged jail traffic, so mimir's Wazuh bans cannot help.
+
+- name: "Check the host defines the pf devfs ruleset"
+  ansible.builtin.command: "grep -q '=[[:space:]]*{{ bw_devfs_ruleset }}]' /etc/devfs.rules"
+  changed_when: false
+
+# pf, devfs and securelevel changes only take effect on a jail restart:
+# pf rules are locked once the jail's rc raises the securelevel.
+- name: "Give the jail the pf devfs ruleset"
+  ansible.builtin.lineinfile:
+    path: "{{ bw_jail_dir }}/jail.conf"
+    regexp: '^(\s*)devfs_ruleset\s*=.*;'
+    line: '\1devfs_ruleset = {{ bw_devfs_ruleset }};'
+    backrefs: true
+  notify: "Restart the BorgWarehouse jail"
+
+# pf won't load rules at securelevel >= 2, so the jail starts at 1 and its
+# own rc raises it after pf (rc.d/securelevel REQUIREs pf), as in triage.
+- name: "Start the jail at securelevel {{ bw_jail_boot_securelevel }}"
+  ansible.builtin.lineinfile:
+    path: "{{ bw_jail_dir }}/jail.conf"
+    regexp: '^(\s*)securelevel\s*=.*;'
+    line: '\1securelevel = {{ bw_jail_boot_securelevel }};'
+    backrefs: true
+  notify: "Restart the BorgWarehouse jail"
+
+- name: "Raise the securelevel from the jail's rc, after pf"
+  community.general.sysrc:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    path: "{{ bw_jail_root }}/etc/rc.conf"
+  loop:
+    - { name: "kern_securelevel_enable", value: "YES" }
+    - { name: "kern_securelevel", value: "{{ bw_jail_securelevel }}" }
+  notify: "Restart the BorgWarehouse jail"
+
+- name: "Install the jail pf.conf"
+  ansible.builtin.template:
+    src: pf.conf.j2
+    dest: "{{ bw_jail_root }}/etc/pf.conf"
+    mode: "0600"
+    owner: root
+    group: wheel
+    validate: "pfctl -nf %s"
+  notify: "Restart the BorgWarehouse jail"
+
+- name: "Install the sshguard config"
+  ansible.builtin.template:
+    src: sshguard.conf.j2
+    dest: "{{ bw_jail_root }}/usr/local/etc/sshguard.conf"
+    mode: "0644"
+    owner: root
+    group: wheel
+  notify: "Restart sshguard in jail"
+
+- name: "Install the sshguard whitelist"
+  ansible.builtin.copy:
+    content: "{{ bw_sshguard_whitelist | join('\n') }}\n"
+    dest: "{{ bw_jail_root }}/usr/local/etc/sshguard.whitelist"
+    mode: "0644"
+    owner: root
+    group: wheel
+  notify: "Restart sshguard in jail"
+
+- name: "Create the sshguard blacklist directory"
+  ansible.builtin.file:
+    path: "{{ bw_jail_root }}/var/db/sshguard"
+    state: directory
+    mode: "0700"
+    owner: root
+    group: wheel
+
+- name: "Enable pf and sshguard at jail boot"
+  community.general.sysrc:
+    name: "{{ item }}"
+    value: "YES"
+    path: "{{ bw_jail_root }}/etc/rc.conf"
+  loop:
+    - pf_enable
+    - sshguard_enable
+  notify: "Restart the BorgWarehouse jail"

@@ -6,6 +6,9 @@
 - name: "BorgWarehouse application"
   ansible.builtin.import_tasks: app.yml
 
+- name: "Jail firewall and sshguard"
+  ansible.builtin.import_tasks: firewall.yml
+
 - name: "Runtime services"
   ansible.builtin.import_tasks: services.yml
 

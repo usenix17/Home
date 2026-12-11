@@ -54,3 +54,7 @@ freebsd_swap_mirrors:
   - { name: swap2, providers: [da4p1, da13p1, da15p1] } # Store disks
   - { name: swap3, providers: [da0p1, da8p1] }          # Store spares
   - { name: swap4, providers: [da9p1, da11p1] }         # Store spares
+
+# devfs ruleset 14 (bastille_net, exposes pf/tun): the borgjason jail runs
+# its own pf for sshguard (roles/bastille_borgwarehouse).
+bastille_devfs_net_ruleset: true

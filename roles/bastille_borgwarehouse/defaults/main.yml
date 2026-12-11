@@ -31,6 +31,7 @@ bw_packages:
   - gmake
   - node_exporter
   - rsyslog
+  - sshguard
 
 # Upstream image user: uid/gid 1001, home /home/borgwarehouse. The helper
 # scripts hard-code that home.
@@ -91,3 +92,19 @@ bw_oidc_client_secret: "{{ vault_bw_oidc_client_secret | default('') }}"
 # node_exporter in the jail, scraped by the cluster Prometheus
 # (ArgoCD applications/monitoring/borgwarehouse-jason-alerts.yaml).
 bw_textfile_dir: "/var/db/node_exporter"
+
+# sshguard: bans sources that keep failing sshd, using the jail's own pf.
+# pf in a VNET jail needs /dev/pf: devfs ruleset 14 (bastille_net), which
+# roles/bastille defines when the host sets bastille_devfs_net_ruleset.
+bw_devfs_ruleset: 14
+bw_jail_boot_securelevel: 1     # pf loads its rules at this level...
+bw_jail_securelevel: 2          # ...then the jail's rc raises it to this
+bw_sshguard_threshold: 30       # about 3 failures
+bw_sshguard_block_time: 120     # seconds; sshguard grows this per repeat
+bw_sshguard_detection_time: 1800
+bw_sshguard_blacklist: "120:/var/db/sshguard/blacklist.db"
+bw_sshguard_whitelist:
+  - "127.0.0.0/8"
+  - "::1/128"
+  - "192.168.1.0/24"
+  - "192.168.7.0/24"

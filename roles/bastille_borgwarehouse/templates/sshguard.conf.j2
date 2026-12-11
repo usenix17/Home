@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+BACKEND="/usr/local/libexec/sshg-fw-pf"
+FILES="/var/log/auth.log"
+THRESHOLD={{ bw_sshguard_threshold }}
+BLOCK_TIME={{ bw_sshguard_block_time }}
+DETECTION_TIME={{ bw_sshguard_detection_time }}
+BLACKLIST_FILE={{ bw_sshguard_blacklist }}
+WHITELIST_FILE=/usr/local/etc/sshguard.whitelist

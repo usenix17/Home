@@ -22,3 +22,12 @@
 - name: "Restart node_exporter in jail"
   ansible.builtin.command: "bastille service {{ bw_jail_name }} node_exporter restart"
   changed_when: true
+
+# Listed before the sshguard restart so handlers run in this order.
+- name: "Restart the BorgWarehouse jail"
+  ansible.builtin.command: "bastille restart {{ bw_jail_name }}"
+  changed_when: true
+
+- name: "Restart sshguard in jail"
+  ansible.builtin.command: "bastille service {{ bw_jail_name }} sshguard restart"
+  changed_when: true

@@ -1,0 +1,6 @@
+# {{ ansible_managed }}
+# Jail firewall: only drops sources sshguard has put in <sshguard>.
+set skip on lo0
+table <sshguard> persist
+block in quick from <sshguard>
+pass
