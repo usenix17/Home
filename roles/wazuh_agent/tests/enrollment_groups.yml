@@ -1,0 +1,14 @@
+---
+# Runs tasks/enrollment.yml against fixture copies on localhost.
+- name: "Enrollment groups fixture test"
+  hosts: localhost
+  gather_facts: false
+  vars:
+    wazuh_agent_group: "default,freebsd"
+  handlers:
+    - name: "restart wazuh-agent"  # noqa: name[casing] -- matches the role's notify
+      ansible.builtin.debug:
+        msg: "restart requested"
+  tasks:
+    - name: "Apply the enrollment groups task"
+      ansible.builtin.include_tasks: ../tasks/enrollment.yml

@@ -1,0 +1,51 @@
+---
+# Keep <client><enrollment><groups> equal to wazuh_agent_group, so any
+# re-enrollment (key mismatch, queue rebuild on the manager) lands the agent
+# back in its groups. Edits only that block; a text edit because the file
+# has several roots and FreeBSD hosts have no lxml.
+- name: "Read the agent config mode"
+  ansible.builtin.stat:
+    path: "{{ wazuh_agent_conf }}"
+  register: wazuh_agent_conf_mode
+
+- name: "Read the agent config"
+  ansible.builtin.slurp:
+    path: "{{ wazuh_agent_conf }}"
+  register: wazuh_agent_conf_raw
+
+- name: "Work out the config with the enrollment groups set"
+  vars:
+    _conf: "{{ wazuh_agent_conf_raw.content | b64decode }}"
+    _client: "{{ _conf | regex_search('(?s)<client>.*?</client>') | default('', true) }}"
+    _enroll: "{{ _client | regex_search('(?s)<enrollment>.*?</enrollment>') | default('', true) }}"
+    _groups: "<groups>{{ wazuh_agent_group }}</groups>"
+  ansible.builtin.set_fact:
+    wazuh_agent_conf_new: >-
+      {%- if _client == '' -%}
+      {{ _conf }}
+      {%- elif _enroll == '' -%}
+      {{ _conf | regex_replace('(?s)(<client>.*?)(\n[ \t]*</client>)',
+           '\1\n    <enrollment>\n      <enabled>yes</enabled>\n      '
+           ~ _groups ~ '\n    </enrollment>\2', count=1) }}
+      {%- elif '<groups>' in _enroll -%}
+      {{ _conf | regex_replace('(?s)(<enrollment>(?:(?!</enrollment>).)*?)<groups>[^<]*</groups>',
+           '\1' ~ _groups, count=1) }}
+      {%- else -%}
+      {{ _conf | regex_replace('(\n([ \t]*)<enrollment>)',
+           '\1\n\2  ' ~ _groups, count=1) }}
+      {%- endif -%}
+
+- name: "Fail if the config has no <client> block"
+  ansible.builtin.assert:
+    that: "'<client>' in wazuh_agent_conf_new"
+    fail_msg: "{{ wazuh_agent_conf }} has no <client> block; not editing it"
+
+- name: "Set the enrollment groups ({{ wazuh_agent_group }})"
+  ansible.builtin.copy:
+    dest: "{{ wazuh_agent_conf }}"
+    content: "{{ wazuh_agent_conf_new }}"
+    owner: "{{ wazuh_agent_conf_mode.stat.pw_name }}"
+    group: "{{ wazuh_agent_conf_mode.stat.gr_name }}"
+    mode: "{{ wazuh_agent_conf_mode.stat.mode }}"
+    backup: true
+  notify: "restart wazuh-agent"
