@@ -59,6 +59,18 @@ result "app env has no BLOCKSIZE" $?
 printf '%s' "$env" | grep -q 'SSH_SERVER_FINGERPRINT_ED25519=SHA256:'
 result "app knows the host key fingerprint" $?
 
+# daemon(8) must reopen the log on newsyslog's SIGHUP (-H), else output
+# goes to an unlinked file after rotation. Force one rotation, then the
+# supervisor must hold the new log's inode. (daemon retitles itself, so
+# its flags are not visible in ps.)
+# shellcheck disable=SC2016  # expands inside the jail
+rot=$(remote "sudo -n jexec $JAIL sh -c '
+  newsyslog -F -f /usr/local/etc/newsyslog.conf.d/borgwarehouse.conf; sleep 2
+  ino=\$(stat -f %i /var/log/borgwarehouse.log)
+  fstat -p \$(cat /var/run/borgwarehouse.pid) | awk -v i=\$ino \"\\\$6 == i\" | wc -l'" 2>/dev/null)
+r=1; [ "${rot:-0}" -gt 0 ] && r=0
+result "app supervisor reopens its log on rotation" "$r"
+
 mnt=$(remote "mount -t nullfs" 2>/dev/null)
 for m in repos app/config; do
   printf '%s\n' "$mnt" | grep -q "on .*/jails/$JAIL/root/home/borgwarehouse/$m "

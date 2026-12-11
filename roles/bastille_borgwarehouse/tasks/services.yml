@@ -8,9 +8,11 @@
       - bw_cronjob_key | length >= 32
       - bw_setup_secret | length >= 16
       - bw_smtp_password | length > 0
+      - not bw_disable_password_login or bw_oidc_client_secret | length > 0
     fail_msg: >-
       Pass vault_bw_better_auth_secret, vault_bw_cronjob_key,
-      vault_bw_setup_secret and vault_bw_smtp_password (OpenBao
+      vault_bw_setup_secret, vault_bw_smtp_password and (SSO only, no
+      password exists) vault_bw_oidc_client_secret (OpenBao
       secret/cluster/borgwarehouse-jason) with -e @file.
     quiet: true
   no_log: true

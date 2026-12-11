@@ -59,7 +59,9 @@ workstation banned for a few minutes.
   plugin, whose `/sign-in/username` ignores the flag. The account's
   `credential` row in `better_auth.sqlite` was deleted on 2026-12-10
   (backup beside it: `*.bak-20261210-sso-only`). `test_services.sh`
-  asserts no stored password exists. To restore password login: set
+  asserts no stored password exists. The role refuses to run without
+  the OIDC client secret, since dropping SSO would leave no way in.
+  To restore password login: set
   `bw_disable_password_login: false`, re-run, and restore that backup.
 - **GNU tools.** The app's helper scripts assume GNU `sed`, `stat` and
   `du`. `run.sh` puts a shim of `gsed`, `gnustat` and `gdu` first on PATH
@@ -78,8 +80,11 @@ workstation banned for a few minutes.
 
 Keys-only sshd already stops logins, but scanners hammer the port.
 sshguard reads `/var/log/auth.log` and bans repeat offenders (about 3
-failures; bans grow on repeats, `blacklist.db` keeps persistent ones) in
-the jail's own pf table `<sshguard>`. The LAN and the Kubernetes range are
+failures; bans grow on repeats) in the jail's own pf table `<sshguard>`.
+There is deliberately no persistent blacklist: a stale job on one of
+Jason's machines (rejected keys count as attacks) must not ban his
+address for good. To lift a ban now:
+`bastille cmd borgjason pfctl -t sshguard -T delete <ip>`. The LAN and the Kubernetes range are
 whitelisted. mimir's own pf does not filter bridged jail traffic, so
 Wazuh active response on the host cannot ban for the jail.
 

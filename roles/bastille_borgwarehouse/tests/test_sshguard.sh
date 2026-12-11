@@ -27,6 +27,11 @@ result "sshguard running" $?
 jcmd cat /usr/local/etc/sshguard.whitelist | grep -qx '192.168.1.0/24'
 result "LAN is whitelisted" $?
 
+# No persistent blacklist: a stale job on Jason's machine must not get
+# his own address banned for good.
+! jcmd ps -ww -ax -o args= | grep -q 'sshg-blocker.* -b '
+result "no persistent sshguard blacklist" $?
+
 jcmd pfctl -t sshguard -T delete "$PROBE" >/dev/null
 i=0
 while [ $i -lt 5 ]; do

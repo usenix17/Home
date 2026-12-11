@@ -82,7 +82,7 @@ bw_smtp_login: "info@starnix.net"
 #   cronjobKey       -> vault_bw_cronjob_key
 #   setupSecret      -> vault_bw_setup_secret
 #   smtpPassword     -> vault_bw_smtp_password
-#   oidcClientSecret -> vault_bw_oidc_client_secret (optional until Authentik)
+#   oidcClientSecret -> vault_bw_oidc_client_secret (required: SSO only)
 bw_better_auth_secret: "{{ vault_bw_better_auth_secret | default('') }}"
 bw_cronjob_key: "{{ vault_bw_cronjob_key | default('') }}"
 bw_setup_secret: "{{ vault_bw_setup_secret | default('') }}"
@@ -102,7 +102,6 @@ bw_jail_securelevel: 1          # 2 blocks pf table writes (sshguard bans)
 bw_sshguard_threshold: 30       # about 3 failures
 bw_sshguard_block_time: 120     # seconds; sshguard grows this per repeat
 bw_sshguard_detection_time: 1800
-bw_sshguard_blacklist: "120:/var/db/sshguard/blacklist.db"
 bw_sshguard_whitelist:
   - "127.0.0.0/8"
   - "::1/128"

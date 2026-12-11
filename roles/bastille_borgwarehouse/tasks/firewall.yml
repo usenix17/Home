@@ -64,13 +64,12 @@
     group: wheel
   notify: "Restart sshguard in jail"
 
-- name: "Create the sshguard blacklist directory"
+# No persistent blacklist: a stale job on Jason's machine would get his
+# own address banned for good. Bans still grow with each repeat.
+- name: "Remove the persistent sshguard blacklist"
   ansible.builtin.file:
     path: "{{ bw_jail_root }}/var/db/sshguard"
-    state: directory
-    mode: "0700"
-    owner: root
-    group: wheel
+    state: absent
 
 - name: "Enable pf and sshguard at jail boot"
   community.general.sysrc:

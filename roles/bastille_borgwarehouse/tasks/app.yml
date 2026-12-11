@@ -27,6 +27,12 @@
   failed_when: (bw_sha.stdout | trim) != bw_artifact_sha256
   when: bw_install_needed
 
+# Replacing files under a running node breaks it; services.yml starts it.
+- name: "Stop BorgWarehouse before replacing the app"
+  ansible.builtin.command: "bastille cmd {{ bw_jail_name }} sh -c 'service borgwarehouse onestop || true'"
+  when: bw_install_needed
+  changed_when: true
+
 # config/ is a nullfs mount of the Vault dataset: never touch it.
 - name: "Clear the previous app files (keeps config/)"
   ansible.builtin.command: >-
@@ -63,3 +69,4 @@
     dest: "{{ bw_jail_root }}{{ bw_app_dir }}/.artifact-sha256"
     mode: "0644"
   when: bw_install_needed
+  notify: "Start jail services"
