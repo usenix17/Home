@@ -3,6 +3,7 @@
 # the base OS group (debian) and the additive 'openbao' group so it also gets the
 # /var/log/vault_audit.log collector (shared/openbao/agent.conf in the ArgoCD repo)
 # without adding that localfile to every Debian host. agent-auth -G takes a
-# comma-separated multigroup. Only affects a FRESH enrollment (client.keys absent);
-# an already-enrolled agent is assigned via `agent_groups -a -i <id> -g openbao`.
-wazuh_agent_group: "debian,openbao"
+# comma-separated multigroup. The role also writes it into <enrollment><groups>
+# so a re-enrollment keeps it; an agent already enrolled is assigned on the
+# manager with `agent_groups -a -i <id> -g <group>`.
+wazuh_agent_group: "default,debian,openbao"

@@ -1,9 +1,37 @@
 ---
-# Guard: only FreeBSD / Debian / Arch are supported. Skip anything else
-# (macOS, OmniOS, routers) cleanly so the play can target a broad host set.
+# Guard: install on FreeBSD / Debian / Arch; on RedHat only set the
+# enrollment groups. Skip anything else (macOS, OmniOS, routers) cleanly so
+# the play can target a broad host set.
+# `--tags wazuh_agent_groups` runs only the enrollment groups edit, for hosts
+# whose agent was installed some other way.
 - name: "Skip: unsupported OS family ({{ ansible_os_family }})"
   ansible.builtin.meta: end_host
-  when: ansible_os_family not in ['FreeBSD', 'Debian', 'Archlinux']
+  tags: ["always"]
+  when: >-
+    ansible_os_family not in wazuh_agent_install_families
+    and ansible_os_family not in wazuh_agent_os_groups
+
+- name: "Groups only: set enrollment groups on an installed agent"
+  when: ansible_os_family not in wazuh_agent_install_families
+  tags: ["wazuh_agent_groups"]
+  block:
+    - name: "Check for an installed agent config"
+      ansible.builtin.stat:
+        path: "{{ wazuh_agent_conf }}"
+      register: wazuh_agent_conf_stat
+
+    - name: "Set the enrollment groups"
+      ansible.builtin.include_tasks:
+        file: enrollment.yml
+        apply:
+          tags: ["wazuh_agent_groups"]
+      when: wazuh_agent_conf_stat.stat.exists
+
+    - name: "Restart the agent now if the groups changed"
+      ansible.builtin.meta: flush_handlers
+
+    - name: "Stop here: the role does not install on {{ ansible_os_family }}"
+      ansible.builtin.meta: end_host
 
 - name: "Install the wazuh-agent package ({{ ansible_os_family }})"
   ansible.builtin.include_tasks: "install-{{ ansible_os_family }}.yml"
@@ -14,6 +42,13 @@
     regexp: '(<address>)[^<]*(</address>)'
     replace: '\g<1>{{ wazuh_manager }}\g<2>'
   notify: "restart wazuh-agent"
+
+- name: "Set the enrollment groups"
+  ansible.builtin.include_tasks:
+    file: enrollment.yml
+    apply:
+      tags: ["wazuh_agent_groups"]
+  tags: ["wazuh_agent_groups"]
 
 - name: "Check whether the agent is already registered"
   ansible.builtin.stat:

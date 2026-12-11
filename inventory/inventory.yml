@@ -74,10 +74,13 @@ all:
         huginn.starnix.net:
 
     # Hosts running the Wazuh agent that the wazuh_agent role manages
-    # (FreeBSD/Debian/Arch). macOS, OmniOS, and the router run agents too but are
-    # not yet covered by the role, so they stay hand-managed and are omitted here.
+    # (installs on FreeBSD/Debian/Arch; on RedHat sets enrollment groups only).
+    # macOS, OmniOS, and the router run agents too but are not covered by the
+    # role, so they stay hand-managed and are omitted here.
     wazuh_agents:
       hosts:
+        ipa9.starnix.net:
+        print.starnix.net:
         mimir.starnix.net:
         beastyboi.starnix.net:
         freebsd15.starnix.net:
