@@ -1,0 +1,82 @@
+---
+# sshguard inside the jail, blocking with the jail's own pf. The host's pf
+# does not filter bridged jail traffic, so mimir's Wazuh bans cannot help.
+
+- name: "Check the host defines the pf devfs ruleset"
+  ansible.builtin.command: "grep -q '=[[:space:]]*{{ bw_devfs_ruleset }}]' /etc/devfs.rules"
+  changed_when: false
+
+# pf, devfs and securelevel changes only take effect on a jail restart:
+# pf rules are locked once the jail's rc raises the securelevel.
+- name: "Give the jail the pf devfs ruleset"
+  ansible.builtin.lineinfile:
+    path: "{{ bw_jail_dir }}/jail.conf"
+    regexp: '^(\s*)devfs_ruleset\s*=.*;'
+    line: '\1devfs_ruleset = {{ bw_devfs_ruleset }};'
+    backrefs: true
+  notify: "Restart the BorgWarehouse jail"
+
+# At securelevel 2 pf refuses table writes too, so sshguard could not ban.
+# The jail stays at 1; in a jail, 2 would only add a pf lock.
+- name: "Run the jail at securelevel {{ bw_jail_securelevel }}"
+  ansible.builtin.lineinfile:
+    path: "{{ bw_jail_dir }}/jail.conf"
+    regexp: '^(\s*)securelevel\s*=.*;'
+    line: '\1securelevel = {{ bw_jail_securelevel }};'
+    backrefs: true
+  notify: "Restart the BorgWarehouse jail"
+
+- name: "Keep the jail's rc from raising the securelevel"
+  community.general.sysrc:
+    name: "{{ item }}"
+    path: "{{ bw_jail_root }}/etc/rc.conf"
+    state: absent
+  loop:
+    - kern_securelevel_enable
+    - kern_securelevel
+  notify: "Restart the BorgWarehouse jail"
+
+- name: "Install the jail pf.conf"
+  ansible.builtin.template:
+    src: pf.conf.j2
+    dest: "{{ bw_jail_root }}/etc/pf.conf"
+    mode: "0600"
+    owner: root
+    group: wheel
+    validate: "pfctl -nf %s"
+  notify: "Restart the BorgWarehouse jail"
+
+- name: "Install the sshguard config"
+  ansible.builtin.template:
+    src: sshguard.conf.j2
+    dest: "{{ bw_jail_root }}/usr/local/etc/sshguard.conf"
+    mode: "0644"
+    owner: root
+    group: wheel
+  notify: "Restart sshguard in jail"
+
+- name: "Install the sshguard whitelist"
+  ansible.builtin.copy:
+    content: "{{ bw_sshguard_whitelist | join('\n') }}\n"
+    dest: "{{ bw_jail_root }}/usr/local/etc/sshguard.whitelist"
+    mode: "0644"
+    owner: root
+    group: wheel
+  notify: "Restart sshguard in jail"
+
+# No persistent blacklist: a stale job on Jason's machine would get his
+# own address banned for good. Bans still grow with each repeat.
+- name: "Remove the persistent sshguard blacklist"
+  ansible.builtin.file:
+    path: "{{ bw_jail_root }}/var/db/sshguard"
+    state: absent
+
+- name: "Enable pf and sshguard at jail boot"
+  community.general.sysrc:
+    name: "{{ item }}"
+    value: "YES"
+    path: "{{ bw_jail_root }}/etc/rc.conf"
+  loop:
+    - pf_enable
+    - sshguard_enable
+  notify: "Restart the BorgWarehouse jail"

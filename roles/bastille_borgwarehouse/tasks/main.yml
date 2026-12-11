@@ -1,0 +1,16 @@
+---
+# Build/converge Jason's BorgWarehouse jail. Idempotent; every step guarded.
+- name: "Jail, datasets and mounts"
+  ansible.builtin.import_tasks: jail.yml
+
+- name: "BorgWarehouse application"
+  ansible.builtin.import_tasks: app.yml
+
+- name: "Jail firewall and sshguard"
+  ansible.builtin.import_tasks: firewall.yml
+
+- name: "Runtime services"
+  ansible.builtin.import_tasks: services.yml
+
+- name: "Metrics"
+  ansible.builtin.import_tasks: metrics.yml

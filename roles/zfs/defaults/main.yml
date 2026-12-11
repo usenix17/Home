@@ -26,6 +26,9 @@ zfs_sanoid_datasets:
   - { name: Store,  template: production, recursive: true }
   - { name: Comet,  template: production, recursive: true }
   - { name: Backup, template: backup,     recursive: false }
+  # Jason's BorgWarehouse (roles/bastille_borgwarehouse): same borg churn as
+  # Backup, so the same short template.
+  - { name: Vault/borgwarehouse-jason, template: backup, recursive: true }
 zfs_sanoid_templates:
   production:
     hourly: 24

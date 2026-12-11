@@ -1,0 +1,27 @@
+#!/bin/sh
+# {{ ansible_managed }}
+#
+# PROVIDE: borgwarehouse
+# REQUIRE: LOGIN NETWORKING sshd
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name=borgwarehouse
+rcvar=borgwarehouse_enable
+load_rc_config $name
+: "${borgwarehouse_enable:=NO}"
+
+pidfile="/var/run/${name}.pid"
+logfile="{{ bw_log }}"
+command="/usr/sbin/daemon"
+command_args="-f -H -r -R 5 -P ${pidfile} -o ${logfile} -u {{ bw_user }} {{ bw_libexec }}/run"
+start_precmd="${name}_prestart"
+
+borgwarehouse_prestart()
+{
+	touch "${logfile}"
+	chown {{ bw_user }} "${logfile}"
+}
+
+run_rc_command "$1"

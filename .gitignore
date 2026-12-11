@@ -13,3 +13,4 @@ Infrastructure/ansible
 # Never checkin your ansible vault secret file
 .ansible_vault
 .hint
+.artifacts/

@@ -1,0 +1,131 @@
+---
+- name: "Create the BorgWarehouse datasets on {{ bw_dataset_parent }}"
+  community.general.zfs:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - "{{ bw_dataset_parent }}"
+    - "{{ bw_dataset_repos }}"
+    - "{{ bw_dataset_config }}"
+
+- name: "Own the repos and config datasets as the app user"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ bw_uid }}"
+    group: "{{ bw_uid }}"
+    mode: "0750"
+  loop:
+    - "{{ bw_mount_repos }}"
+    - "{{ bw_mount_config }}"
+
+- name: "Check whether the jail already exists"
+  ansible.builtin.stat:
+    path: "{{ bw_jail_dir }}/jail.conf"
+  register: bw_jail_stat
+
+# -B attaches VNET to the EXISTING bridge; -g sets the jail default route.
+- name: "Create the VNET jail (L2-bridged onto {{ bastille_network_bridge }})"
+  ansible.builtin.command: >-
+    bastille create -B -g {{ bw_jail_gateway }} {{ bw_jail_name }} {{ bw_release }}
+    {{ bw_jail_ip }}/{{ bw_jail_cidr }} {{ bastille_network_bridge }}
+  when: not bw_jail_stat.stat.exists
+  changed_when: true
+
+- name: "Seed jail resolv.conf from the host (if missing)"
+  ansible.builtin.copy:
+    src: /etc/resolv.conf
+    dest: "{{ bw_jail_root }}/etc/resolv.conf"
+    remote_src: true
+    mode: "0644"
+    owner: root
+    group: wheel
+    force: false
+
+- name: "Set the default route inside the jail"
+  community.general.sysrc:
+    name: defaultrouter
+    value: "{{ bw_jail_gateway }}"
+    path: "{{ bw_jail_root }}/etc/rc.conf"
+
+- name: "Check whether the jail is running"
+  ansible.builtin.command: "jls -j {{ bw_jail_name }}"
+  register: bw_jls
+  changed_when: false
+  failed_when: false
+
+- name: "Start the jail"
+  ansible.builtin.command: "bastille start {{ bw_jail_name }}"
+  when: bw_jls.rc != 0
+  changed_when: true
+
+- name: "Check which packages are missing in the jail"
+  ansible.builtin.command: "bastille cmd {{ bw_jail_name }} pkg -N info -e {{ item }}"
+  loop: "{{ bw_packages }}"
+  register: bw_pkg_check
+  changed_when: false
+  failed_when: false
+
+# ASSUME_ALWAYS_YES avoids the interactive pkg-bootstrap prompt on a fresh jail.
+- name: "Install missing packages in the jail"
+  ansible.builtin.command: >-
+    bastille cmd {{ bw_jail_name }} env ASSUME_ALWAYS_YES=yes pkg install -y
+    {{ bw_pkg_check.results | selectattr('rc', 'ne', 0) | map(attribute='item') | join(' ') }}
+  when: bw_pkg_check.results | selectattr('rc', 'ne', 0) | list | length > 0
+  changed_when: true
+
+- name: "Check for the app user in the jail"
+  ansible.builtin.command: "bastille cmd {{ bw_jail_name }} id -u {{ bw_user }}"
+  register: bw_id
+  changed_when: false
+  failed_when: false
+
+- name: "Create the app user (no password, no login shell needed for borg serve)"
+  ansible.builtin.command: >-
+    bastille cmd {{ bw_jail_name }} sh -c
+    'pw groupadd {{ bw_user }} -g {{ bw_uid }} &&
+    pw useradd {{ bw_user }} -u {{ bw_uid }} -g {{ bw_uid }} -d {{ bw_home }} -m -s /bin/sh -w no'
+  when: bw_id.rc != 0
+  changed_when: true
+
+- name: "Create mount points and the app directory in the jail"
+  ansible.builtin.file:
+    path: "{{ bw_jail_root }}{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ bw_home }}/repos", owner: "{{ bw_uid }}", mode: "0750" }
+    - { path: "{{ bw_home }}/.ssh", owner: "{{ bw_uid }}", mode: "0700" }
+    - { path: "{{ bw_app_dir }}", owner: 0, mode: "0755" }
+    - { path: "{{ bw_app_dir }}/config", owner: "{{ bw_uid }}", mode: "0750" }
+
+- name: "Read the jail fstab"
+  ansible.builtin.slurp:
+    src: "{{ bw_jail_dir }}/fstab"
+  register: bw_fstab
+  failed_when: false
+
+- name: "Mount (nullfs) the Vault datasets into the jail"
+  ansible.builtin.command: >-
+    bastille mount {{ bw_jail_name }} {{ item.src }} {{ item.dest }} nullfs rw 0 0
+  loop:
+    - { src: "{{ bw_mount_repos }}", dest: "{{ bw_home }}/repos" }
+    - { src: "{{ bw_mount_config }}", dest: "{{ bw_app_dir }}/config" }
+  when: item.src not in (bw_fstab.content | default('') | b64decode)
+  changed_when: true
+
+- name: "GNU tool shim directory"
+  ansible.builtin.file:
+    path: "{{ bw_jail_root }}{{ bw_gnu_shim_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: "Link the GNU tools into the shim directory"
+  ansible.builtin.file:
+    src: "/usr/local/bin/{{ item.value }}"
+    dest: "{{ bw_jail_root }}{{ bw_gnu_shim_dir }}/{{ item.key }}"
+    state: link
+    force: true
+  loop: "{{ bw_gnu_shim | dict2items }}"

@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: bastille_borgwarehouse
+  author: starnix
+  description: BorgWarehouse (native FreeBSD) in a Bastille VNET jail.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: FreeBSD
+      versions:
+        - "15"
+
+dependencies:
+  - role: bastille

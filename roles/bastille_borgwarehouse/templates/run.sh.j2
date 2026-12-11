@@ -1,0 +1,22 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# BorgWarehouse launcher, started by daemon(8) as {{ bw_user }}. The GNU shim
+# goes first on PATH so the upstream helper scripts get GNU sed/stat/du.
+set -eu
+set -a
+. {{ bw_env_file }}
+set +a
+# GNU du honours BLOCKSIZE (login.conf sets K) and would print "1024K".
+unset BLOCKSIZE BLOCK_SIZE DU_BLOCK_SIZE
+PATH={{ bw_gnu_shim_dir }}:/usr/local/bin:/usr/local/sbin:/usr/bin:/bin
+HOME={{ bw_home }}
+NODE_ENV=production
+PORT={{ bw_port }}
+HOSTNAME=0.0.0.0
+export PATH HOME NODE_ENV PORT HOSTNAME
+for t in rsa ed25519 ecdsa; do
+  fp=$(ssh-keygen -lf "/etc/ssh/ssh_host_${t}_key.pub" | awk '{print $2}')
+  export "SSH_SERVER_FINGERPRINT_$(echo "$t" | tr '[:lower:]' '[:upper:]')=$fp"
+done
+cd {{ bw_app_dir }}
+exec node server.js

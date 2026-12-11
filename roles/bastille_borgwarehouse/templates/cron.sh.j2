@@ -1,0 +1,9 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# Trigger a BorgWarehouse scheduled task: status (last save, alerts, email)
+# or storage (repo sizes). Usage: cron status|storage
+set -eu
+. {{ bw_env_file }}
+exec curl -sf --max-time 300 --data "" \
+  -H "Authorization: Bearer ${CRONJOB_KEY}" \
+  "http://127.0.0.1:{{ bw_port }}/api/v1/cron/${1:?status or storage}"

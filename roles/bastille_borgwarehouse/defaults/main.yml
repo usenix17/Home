@@ -1,0 +1,109 @@
+---
+# BorgWarehouse for Jason in a Bastille VNET jail on mimir. Repos and app
+# state live on the Vault pool (sanoid `backup` template in roles/zfs).
+# See README.md and docs/superpowers/specs/2026-12-10-borgwarehouse-jason-jail-design.md.
+
+bw_dataset_parent: "Vault/borgwarehouse-jason"
+bw_dataset_repos: "{{ bw_dataset_parent }}/repos"
+bw_dataset_config: "{{ bw_dataset_parent }}/config"
+bw_mount_repos: "/mnt/{{ bw_dataset_repos }}"
+bw_mount_config: "/mnt/{{ bw_dataset_config }}"
+
+# --- Jail ----------------------------------------------------------------
+bw_jail_name: "borgjason"  # VNET jail names may not contain - or _
+bw_jail_ip: "192.168.1.152"
+bw_jail_cidr: "24"
+bw_jail_gateway: "192.168.1.1"
+bw_release: "{{ bastille_release | default('15.1-RELEASE') }}"
+bw_jail_dir: "{{ bastille_prefix | default('/usr/local/bastille') }}/jails/{{ bw_jail_name }}"
+bw_jail_root: "{{ bw_jail_dir }}/root"
+
+bw_packages:
+  - node24
+  - npm-node24
+  - py312-borgbackup
+  - bash
+  - jq
+  - gsed
+  - coreutils
+  - curl
+  - python3
+  - gmake
+  - node_exporter
+  - rsyslog
+  - sshguard
+
+# Upstream image user: uid/gid 1001, home /home/borgwarehouse. The helper
+# scripts hard-code that home.
+bw_user: "borgwarehouse"
+bw_uid: 1001
+bw_home: "/home/borgwarehouse"
+bw_app_dir: "{{ bw_home }}/app"
+
+# GNU tools the upstream helper scripts assume, shimmed ahead of PATH for
+# the app (BSD du reports 512-byte blocks; BSD sed -i/stat -c differ).
+bw_gnu_shim_dir: "/usr/local/libexec/borgwarehouse/gnubin"
+bw_gnu_shim:
+  sed: gsed
+  stat: gnustat  # FreeBSD coreutils name
+  du: gdu
+
+# --- Application artifact ---------------------------------------------------
+# Built on Linux by files/build-standalone.sh (Next.js has no FreeBSD SWC).
+# Rebuild and bump the checksum on upgrade. The jail compiles better-sqlite3
+# itself (no FreeBSD prebuild; v13 has no install hook).
+bw_version: "3.8.1"
+bw_artifact_local: "{{ playbook_dir }}/../.artifacts/borgwarehouse-{{ bw_version }}-standalone.tar.gz"
+bw_artifact_sha256: "2348bc82688972b583ad566ba0342c1976b0e5654b5da745333ce9fe22e4b8f5"
+bw_better_sqlite3_version: "13.1.1"
+bw_better_sqlite3_dir: "{{ bw_app_dir }}/node_modules/.pnpm/better-sqlite3@{{ bw_better_sqlite3_version }}/node_modules/better-sqlite3"
+
+# --- Runtime configuration ------------------------------------------------------
+bw_port: 3000
+bw_env_file: "/usr/local/etc/borgwarehouse.env"
+bw_libexec: "/usr/local/libexec/borgwarehouse"
+bw_log: "/var/log/borgwarehouse.log"
+bw_fqdn: "borg.starnix.net"          # what Jason's borg connects to
+bw_ssh_port_public: 2222              # WAN port shown in generated commands
+bw_public_url: "https://jason-borg.starnix.net"
+bw_oidc_issuer: "https://auth.starnix.net/application/o/borgwarehouse-jason/"
+bw_oidc_client_id: "borgwarehouse-jason"
+# SSO only. Jason's Authentik login is linked; the operator has no UI
+# access (single account). The app ignores this unless OIDC is set.
+bw_disable_password_login: true
+# Same sender as the Kubernetes instance (ArgoCD applications/borgwarehouse).
+bw_smtp_from: "info@starnix.net"
+bw_smtp_host: "smtp.gmail.com"
+bw_smtp_port: 465
+bw_smtp_login: "info@starnix.net"
+
+# Secrets, supplied at run time from OpenBao secret/cluster/borgwarehouse-jason:
+#   betterAuthSecret -> vault_bw_better_auth_secret
+#   cronjobKey       -> vault_bw_cronjob_key
+#   setupSecret      -> vault_bw_setup_secret
+#   smtpPassword     -> vault_bw_smtp_password
+#   oidcClientSecret -> vault_bw_oidc_client_secret (required: SSO only)
+bw_better_auth_secret: "{{ vault_bw_better_auth_secret | default('') }}"
+bw_cronjob_key: "{{ vault_bw_cronjob_key | default('') }}"
+bw_setup_secret: "{{ vault_bw_setup_secret | default('') }}"
+bw_smtp_password: "{{ vault_bw_smtp_password | default('') }}"
+bw_oidc_client_secret: "{{ vault_bw_oidc_client_secret | default('') }}"
+
+# --- Metrics -------------------------------------------------------------------
+# node_exporter in the jail, scraped by the cluster Prometheus
+# (ArgoCD applications/monitoring/borgwarehouse-jason-alerts.yaml).
+bw_textfile_dir: "/var/db/node_exporter"
+
+# sshguard: bans sources that keep failing sshd, using the jail's own pf.
+# pf in a VNET jail needs /dev/pf: devfs ruleset 14 (bastille_net), which
+# roles/bastille defines when the host sets bastille_devfs_net_ruleset.
+bw_devfs_ruleset: 14
+bw_jail_securelevel: 1          # 2 blocks pf table writes (sshguard bans)
+bw_sshguard_threshold: 30       # about 3 failures
+bw_sshguard_block_time: 120     # seconds; sshguard grows this per repeat
+bw_sshguard_detection_time: 1800
+bw_sshguard_whitelist:
+  - "127.0.0.0/8"
+  - "::1/128"
+  - "192.168.1.0/24"
+  - "192.168.7.0/24"
