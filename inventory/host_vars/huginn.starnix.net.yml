@@ -16,3 +16,8 @@ freebsd_zpool_autotrim:
 
 # Kernel hardening sysctls (roles/freebsd).
 freebsd_harden_sysctls: true
+
+# hermes sees only its own processes (see_other_uids=0), so allow a full
+# process list through sudo (roles/hermes_ssh).
+hermes_ssh_sudo_commands_extra:
+  - "/bin/ps auxww"
