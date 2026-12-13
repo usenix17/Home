@@ -16,3 +16,14 @@ freebsd_zpool_autotrim: []
 #   { name: swap0, providers: [da3p1, da7p1] }
 # Provider names are only used at creation; gmirror finds members by metadata.
 freebsd_swap_mirrors: []
+
+# Kernel hardening, opt-in per host. Checked by the Wazuh SCA policy
+# starnix_freebsd_baseline (71001-71005). With see_other_uids/gids at 0,
+# non-root users (hermes included) see only their own processes.
+freebsd_harden_sysctls: false
+freebsd_hardening_sysctls:
+  security.bsd.see_other_uids: 0
+  security.bsd.see_other_gids: 0
+  security.bsd.unprivileged_read_msgbuf: 0
+  security.bsd.unprivileged_proc_debug: 0
+  kern.randompid: 1

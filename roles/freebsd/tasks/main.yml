@@ -366,3 +366,17 @@
     label: "{{ item.name }}"
   when: freebsd_swapctl.stdout | default('') is not search('/dev/mirror/' ~ item.name ~ '\\s')
   changed_when: true
+
+# --- Kernel hardening ---
+
+- name: "Set kernel hardening sysctls"
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.conf
+    reload: true
+  loop: "{{ freebsd_hardening_sysctls | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: freebsd_harden_sysctls | bool
+  tags: ["freebsd_sysctl"]
