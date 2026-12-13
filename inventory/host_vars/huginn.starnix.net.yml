@@ -13,3 +13,6 @@ nsm_suricata_enabled: true
 nsm_ntopng_enabled: false
 freebsd_zpool_autotrim:
   - zroot
+
+# Kernel hardening sysctls (roles/freebsd).
+freebsd_harden_sysctls: true
