@@ -1,0 +1,13 @@
+---
+# Restart onboot VMs that died without a Proxmox stop (OOM kill, QEMU
+# crash). See README.md for why this is not Proxmox HA.
+
+# How often the timer runs (systemd OnUnitActiveSec).
+pve_vm_guard_interval: "1min"
+
+# Skip this many seconds after host boot; pve-guests starts VMs then.
+pve_vm_guard_min_uptime: 300
+
+# Give up on a VM after this many restarts inside the window (seconds).
+pve_vm_guard_max_restarts: 3
+pve_vm_guard_window: 3600

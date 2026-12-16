@@ -1,0 +1,7 @@
+[Unit]
+Description=Restart onboot VMs that died without a Proxmox stop
+After=pve-guests.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pve-vm-guard.sh

@@ -1,0 +1,63 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Restart onboot VMs that died without a Proxmox stop. A VM is restarted
+# only when it is stopped and its latest Proxmox task is a start, reset or
+# reboot, so qm stop/shutdown/destroy (or onboot=0) keeps it down.
+set -u
+
+MIN_UPTIME={{ pve_vm_guard_min_uptime }}
+MAX_RESTARTS={{ pve_vm_guard_max_restarts }}
+WINDOW={{ pve_vm_guard_window }}
+STATE_DIR=/var/lib/pve-vm-guard
+TASKS=/var/log/pve/tasks
+
+log() { logger -t pve-vm-guard "$*"; }
+
+# Type of the most recent Proxmox task for a VM, by task start time.
+last_task() {
+  cat "$TASKS/index" "$TASKS/index.1" "$TASKS/active" 2>/dev/null \
+    | awk -F: -v id="$1" '$7 == id && $6 ~ /^qm/ {print $5, $6}' \
+    | sort -u | while read -r hex type; do
+        printf '%d %s\n' "0x$hex" "$type"
+      done | sort -n | tail -n 1 | cut -d' ' -f2
+}
+
+uptime_s=$(cut -d. -f1 /proc/uptime)
+if [ "$uptime_s" -lt "$MIN_UPTIME" ]; then
+  exit 0
+fi
+
+mkdir -p "$STATE_DIR"
+now=$(date +%s)
+
+for vmid in $(qm list | awk 'NR > 1 && $3 == "stopped" {print $1}'); do
+  conf=$(qm config "$vmid")
+  echo "$conf" | grep -q '^onboot: 1' || continue
+  if echo "$conf" | grep -q '^lock:'; then
+    log "VM $vmid stopped but locked, skipping"
+    continue
+  fi
+
+  task=$(last_task "$vmid")
+  case "$task" in
+    qmstart|qmreset|qmreboot) ;;
+    *) continue ;;
+  esac
+
+  state="$STATE_DIR/$vmid"
+  recent=$(awk -v cut=$((now - WINDOW)) '$1 > cut' "$state" 2>/dev/null)
+  count=$(printf '%s' "$recent" | grep -c .)
+  if [ "$count" -ge "$MAX_RESTARTS" ]; then
+    log "VM $vmid died again, $count restarts in ${WINDOW}s, giving up"
+    continue
+  fi
+
+  log "VM $vmid stopped without a Proxmox stop (last task $task), starting"
+  { [ -n "$recent" ] && printf '%s\n' "$recent"; echo "$now"; } > "$state.new"
+  mv "$state.new" "$state"
+  if qm start "$vmid" >/dev/null 2>&1; then
+    log "VM $vmid started"
+  else
+    log "VM $vmid start FAILED"
+  fi
+done

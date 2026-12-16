@@ -4,6 +4,7 @@
   roles:
     - arp_ignore
     - pve_deadman
+    - pve_vm_guard
 
 - name: "hecate baseline"
   hosts: hecate.starnix.net

@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Run pve-vm-guard every {{ pve_vm_guard_interval }}
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec={{ pve_vm_guard_interval }}
+
+[Install]
+WantedBy=timers.target
