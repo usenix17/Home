@@ -1,0 +1,4 @@
+# {{ ansible_managed }}
+{% for name, value in pve_zfs_tuning_options.items() %}
+options zfs {{ name }}={{ value }}
+{% endfor %}

@@ -1,0 +1,26 @@
+---
+
+- name: "Write ZFS module options"
+  ansible.builtin.template:
+    src: "zfs.conf.j2"
+    dest: "/etc/modprobe.d/zfs.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: "Update initramfs"
+
+- name: "Read live ZFS module parameters"
+  ansible.builtin.slurp:
+    src: "/sys/module/zfs/parameters/{{ item.key }}"
+  loop: "{{ pve_zfs_tuning_options | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: pve_zfs_tuning_live
+
+- name: "Apply ZFS module parameters live"
+  ansible.builtin.shell: "echo {{ item.item.value }} > /sys/module/zfs/parameters/{{ item.item.key }}"
+  loop: "{{ pve_zfs_tuning_live.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  when: (item.content | b64decode | trim) != (item.item.value | string)
+  changed_when: true
