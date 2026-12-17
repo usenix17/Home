@@ -1,0 +1,11 @@
+---
+# ZFS module options for the pve hosts, written to /etc/modprobe.d/zfs.conf
+# and applied live. See README.md for why each value is what it is.
+pve_zfs_tuning_options:
+  # Leave RAM for the Talos VM (24 GiB, pinned by iGPU passthrough). 4 GiB
+  # let the host OOM killer take VM 102 on 2026-12-13.
+  zfs_arc_max: 2147483648
+  # Small, frequent txgs so the USB-C fast-storage pool never stalls
+  # txg_sync under Longhorn write load.
+  zfs_dirty_data_max: 536870912
+  zfs_txg_timeout: 5
