@@ -1,0 +1,30 @@
+---
+# Diagnostics for bork's RTX 3060 Ti dropping off the PCIe bus (Xid 79,
+# AER Surprise Down on root port 00:02.0, always at idle). See README.md.
+
+# Kernel arguments added through /etc/default/grub.d. pcie_aspm=off keeps
+# the link out of L1 at idle, the state these drops happen in.
+bork_gpu_kernel_args: "pcie_aspm=off"
+
+# Seconds between GPU samples written to the journal (tag gpu-log).
+bork_gpu_log_interval: 10
+
+# nvidia-smi --query-gpu fields, in log column order.
+bork_gpu_log_fields:
+  - timestamp
+  - pstate
+  - temperature.gpu
+  - power.draw
+  - power.draw.instant
+  - fan.speed
+  - clocks.current.sm
+  - clocks.current.memory
+  - utilization.gpu
+  - memory.used
+  - pcie.link.gen.current
+  - pcie.link.width.current
+  - clocks_event_reasons.active
+  - clocks_event_reasons.sw_power_cap
+  - clocks_event_reasons.hw_slowdown
+  - clocks_event_reasons.hw_power_brake_slowdown
+  - clocks_event_reasons.hw_thermal_slowdown

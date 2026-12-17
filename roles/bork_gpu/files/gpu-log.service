@@ -1,0 +1,12 @@
+[Unit]
+Description=Log GPU power, clocks and throttle reasons to the journal
+After=nvidia-persistenced.service
+
+[Service]
+ExecStart=/usr/local/sbin/gpu-log.sh
+Restart=always
+RestartSec=10
+SyslogIdentifier=gpu-log
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,6 @@
+---
+- name: "Bork GPU diagnostics"
+  hosts: bork.starnix.net
+  become: true
+  roles:
+    - bork_gpu
