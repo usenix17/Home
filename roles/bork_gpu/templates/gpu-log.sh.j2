@@ -1,0 +1,21 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Log one CSV line of GPU state every {{ bork_gpu_log_interval }}s to stdout
+# (the journal, tag gpu-log), so the last samples before a bus drop survive.
+# Failures are logged only when the error changes.
+FIELDS="{{ bork_gpu_log_fields | join(',') }}"
+echo "fields: $FIELDS"
+last=""
+while true; do
+  out=$(timeout 8 nvidia-smi --query-gpu="$FIELDS" --format=csv,noheader,nounits 2>&1)
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    echo "$out"
+    last=""
+  else
+    state="FAIL rc=$rc: $(printf '%s' "$out" | head -n 1)"
+    [ "$state" != "$last" ] && echo "$state"
+    last=$state
+  fi
+  sleep {{ bork_gpu_log_interval }}
+done

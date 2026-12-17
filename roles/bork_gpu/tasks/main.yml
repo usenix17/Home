@@ -1,0 +1,39 @@
+---
+
+- name: "Add GPU kernel arguments (applied at next boot)"
+  ansible.builtin.template:
+    src: "kernel-args.cfg.j2"
+    dest: "/etc/default/grub.d/bork-gpu.cfg"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: "Update grub"
+  tags: ["bork_gpu_kernel"]
+
+- name: "Deploy gpu-log script"
+  ansible.builtin.template:
+    src: "gpu-log.sh.j2"
+    dest: "/usr/local/sbin/gpu-log.sh"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: "Restart gpu-log"
+  tags: ["bork_gpu_log"]
+
+- name: "Deploy gpu-log service"
+  ansible.builtin.copy:
+    src: "gpu-log.service"
+    dest: "/etc/systemd/system/gpu-log.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: "Restart gpu-log"
+  tags: ["bork_gpu_log"]
+
+- name: "Enable and start gpu-log"
+  ansible.builtin.systemd:
+    name: gpu-log.service
+    enabled: true
+    state: started
+    daemon_reload: true
+  tags: ["bork_gpu_log"]
