@@ -1,7 +1,7 @@
 # offsite_backup
 
 Nightly ZFS replication of mimir's `Store` pool to **fuzzy**, an old Mac
-Mini at another site with a 16 TB USB drive. The drive is GELI-encrypted.
+Mini at another site with an 18 TB USB drive. The drive is GELI-encrypted.
 Its key lives only in OpenBao (`secret/offsite/fuzzy/geli`) and in sasha's
 password manager.
 
@@ -50,8 +50,8 @@ Run the script tests with `sh roles/offsite_backup/tests/run.sh`.
    tunnel stopped passing traffic once the session closed. Reboot once
    and check that `defined1` comes up. Then create a DNS record so
    `fuzzy.starnix.net` resolves to fuzzy's Nebula address.
-5. Partition the 16 TB drive. Check the device name with
-   `camcontrol devlist` first.
+5. Partition the 18 TB drive (FreeBSD shows it as 16T, counting in TiB).
+   Check the device name with `camcontrol devlist` first.
    ```sh
    gpart create -s gpt da0
    gpart add -t freebsd-zfs -l offsite0 -a 1m da0
@@ -86,7 +86,13 @@ Run the script tests with `sh roles/offsite_backup/tests/run.sh`.
 ```sh
 ansible-playbook playbooks/offsite_backup.yml
 ansible-playbook playbooks/syslog.yaml --limit fuzzy.starnix.net
+ansible-playbook playbooks/smartd.yml --limit fuzzy.starnix.net
 ```
+
+The last one monitors both of fuzzy's disks with smartd and posts
+problems to Discord. A long self-test of the backup drive takes about
+37 hours, so fuzzy runs one a month (`inventory/group_vars/offsite.yml`)
+instead of mimir's one a week. The tests work while the drive is locked.
 
 The role turns on pf with inbound limited to SSH and ping over Nebula,
 so after the first apply fuzzy is reachable only as `fuzzy.starnix.net`

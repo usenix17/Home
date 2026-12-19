@@ -5,16 +5,22 @@
 WEBHOOK="$(cat /usr/local/etc/smartd-discord.webhook 2>/dev/null)"
 [ -n "$WEBHOOK" ] || exit 0
 MSG="**smartd on $(hostname -s)** device ${SMARTD_DEVICE:-?}: ${SMARTD_MESSAGE:-alert}"
-/usr/local/bin/python3 -c '
+# Discord (Cloudflare) answers 403 to Python's default User-Agent.
+if ! /usr/local/bin/python3 -c '
 import sys, json, urllib.request
 url, msg = sys.argv[1], sys.argv[2]
 req = urllib.request.Request(
     url,
     data=json.dumps({"content": msg[:1900]}).encode(),
-    headers={"Content-Type": "application/json"},
+    headers={
+        "Content-Type": "application/json",
+        "User-Agent": "smartd-discord/1.0",
+    },
 )
 try:
     urllib.request.urlopen(req, timeout=10)
 except Exception:
-    pass
-' "$WEBHOOK" "$MSG"
+    sys.exit(1)
+' "$WEBHOOK" "$MSG"; then
+  logger -p daemon.err -t smartd-discord "discord notify failed: $MSG"
+fi
