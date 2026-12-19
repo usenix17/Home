@@ -1,5 +1,5 @@
 ---
-# S.M.A.R.T. disk monitoring for the FreeBSD storage host (mimir). Alerts are
+# S.M.A.R.T. disk monitoring for the FreeBSD storage hosts (mimir, fuzzy). Alerts are
 # pushed to Discord (smartd runs the alert script instead of sending mail).
 
 # The Discord webhook is a SECRET -- do NOT put the real value here. Provide
