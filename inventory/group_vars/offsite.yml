@@ -21,3 +21,11 @@ ansible_become_pass: ""
 
 # fuzzy posts its weekly update report to the same Discord channel.
 vault_offsite_backup_discord_webhook: "{{ hostvars['mimir.starnix.net']['vault_offsite_backup_discord_webhook'] }}"
+
+# smartd (playbooks/smartd.yml) alerts through the same webhook. A long test
+# of the 18 TB drive takes about 37 h, so run it monthly (the 1st, 13:00)
+# instead of weekly; short test daily at 02:00.
+smartd_discord_webhook: "{{ vault_offsite_backup_discord_webhook }}"
+smartd_devicescan: >-
+  DEVICESCAN -a -o on -S on -n standby,q -s (S/../.././02|L/../01/./13)
+  -W 4,45,55 -m root -M exec /usr/local/etc/smartd-discord.sh

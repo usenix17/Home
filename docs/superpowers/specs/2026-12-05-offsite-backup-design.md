@@ -16,7 +16,7 @@ different physical location so that any of those events is recoverable.
 
 The offsite box is an old Intel Mac Mini (`Macmini7,1`, late 2014:
 i7-4578U, 16 GB soldered RAM, gigabit Ethernet, USB 3.0), renamed
-`fuzzy.starnix.net`, running FreeBSD with a 16 TB WD external USB drive as
+`fuzzy.starnix.net`, running FreeBSD with an 18 TB WD external USB drive as
 the backup target. fuzzy lives somewhere other than mimir's house and is
 reachable only over the Nebula mesh (defined.net). Because fuzzy sits in a
 place sasha does not fully control, the backup drive is GELI-encrypted and the
@@ -196,7 +196,7 @@ Two independent paths, with no overlap in what they can do:
 
 ### 5.2 Backup drive
 
-- GPT on the 16 TB drive, one `freebsd-zfs` partition labelled `offsite0`,
+- GPT on the 18 TB drive, one `freebsd-zfs` partition labelled `offsite0`,
   addressed as `/dev/gpt/offsite0` so USB device renumbering does not
   matter.
 - GELI: `geli init -P -K - -s 4096 -e AES-XTS -l 256 gpt/offsite0`. No
