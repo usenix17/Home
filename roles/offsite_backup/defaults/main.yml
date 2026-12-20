@@ -1,16 +1,29 @@
 ---
-# Offsite backup of mimir's Store pool to fuzzy (GELI-encrypted, unlocked
+# Offsite backup of mimir's pools to fuzzy (GELI-encrypted, unlocked
 # only by hand). Design: docs/superpowers/specs/2026-12-05-offsite-backup-design.md
 #
 # Set per play: "target" (fuzzy) or "source" (mimir).
 # offsite_backup_side: target
 
-offsite_backup_source: "Store"
 offsite_backup_source_ip: "100.69.0.48"
 offsite_backup_target_host: "fuzzy.starnix.net"
 offsite_backup_target_user: "offsite"
 offsite_backup_target_pool: "offsite"
-offsite_backup_target_dataset: "offsite/Store"
+
+# What mimir replicates, in this order. Only sanoid's autosnap_ snapshots
+# are sent, so every dataset sent must have them. mode: recursive sends
+# the dataset and all its children, single only the dataset itself.
+# retention names a schedule in offsite_backup_retention.
+#   Backup: single, because its TrueNAS-era children have no snapshots.
+#   Vault: only borgwarehouse-jason is snapshotted; Vault's root is empty.
+offsite_backup_jobs:
+  - { source: "Store", target: "offsite/Store", mode: "recursive", retention: "standard" }
+  - { source: "Comet", target: "offsite/Comet", mode: "recursive", retention: "standard" }
+  - { source: "Backup", target: "offsite/Backup", mode: "single", retention: "borg" }
+  - source: "Vault/borgwarehouse-jason"
+    target: "offsite/Vault/borgwarehouse-jason"
+    mode: "recursive"
+    retention: "borg"
 offsite_backup_operator: "sasha"
 
 # fuzzy host firewall: default deny inbound, SSH and ping only over
@@ -36,11 +49,12 @@ offsite_backup_lighthouses:
     ip: "147.182.208.102"
 
 # fuzzy-side sanoid retention (pruning only; snapshots come from mimir).
+# borg: borg repositories rewrite their segment files, so every snapshot
+# pins deleted data (long retention filled mimir's Backup pool in Oct
+# 2026). Keep the same 7 dailies mimir keeps.
 offsite_backup_retention:
-  hourly: 24
-  daily: 30
-  monthly: 12
-  yearly: 0
+  standard: { hourly: 24, daily: 30, monthly: 12, yearly: 0 }
+  borg: { hourly: 0, daily: 7, monthly: 0, yearly: 0 }
 
 # mimir-side paths and thresholds (rendered into offsite-backup.conf).
 offsite_backup_ssh_key: "/usr/local/etc/offsite-backup/id_ed25519"

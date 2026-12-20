@@ -1,6 +1,6 @@
 # offsite_backup
 
-Nightly ZFS replication of mimir's `Store` pool to **fuzzy**, an old Mac
+Nightly ZFS replication of mimir's pools to **fuzzy**, an old Mac
 Mini at another site with an 18 TB USB drive. The drive is GELI-encrypted.
 Its key lives only in OpenBao (`secret/offsite/fuzzy/geli`) and in sasha's
 password manager.
@@ -24,6 +24,32 @@ Design: `docs/superpowers/specs/2026-12-05-offsite-backup-design.md`.
 | `offsite-stale` | mimir | root cron 09:00 | staleness alert |
 
 Run the script tests with `sh roles/offsite_backup/tests/run.sh`.
+
+### What is replicated
+
+`offsite_backup_jobs` (role defaults) lists each dataset tree, in the
+order `offsite-backup` sends them. Only sanoid's `autosnap_` snapshots
+are sent, so a tree without them can't be added as is.
+
+| Source on mimir | Target on fuzzy | Mode | Kept on fuzzy |
+|---|---|---|---|
+| `Store` | `offsite/Store` | recursive | 24 hourly, 30 daily, 12 monthly |
+| `Comet` | `offsite/Comet` | recursive | 24 hourly, 30 daily, 12 monthly |
+| `Backup` | `offsite/Backup` | single | 7 daily |
+| `Vault/borgwarehouse-jason` | `offsite/Vault/borgwarehouse-jason` | recursive | 7 daily |
+
+- `Backup` is sent without its children: they are TrueNAS-era `.system`
+  datasets and an empty `letsencrypt`, none of them snapshotted.
+- `Vault`'s root dataset is empty and unsnapshotted, so only
+  `borgwarehouse-jason` is sent. `offsite-backup` creates the
+  `offsite/Vault` parent itself.
+- The borg repositories in `Backup` and `Vault` rewrite their segment
+  files, so each snapshot pins deleted data. fuzzy keeps the same 7
+  dailies as mimir; longer retention filled mimir's `Backup` pool in
+  October 2026.
+- Each job runs even if an earlier one failed. One failure fails the
+  night: Discord names the failed sources, and `last_run.log` has a
+  `=== source -> target` section per job.
 
 ## 1. Bootstrap fuzzy (by hand, on the home LAN)
 
@@ -164,10 +190,13 @@ mimir's direct Nebula path and push backups through the relay.
 2. **Copy the key into your password manager now:**
    `bao kv get -mount=secret -field=key_b64 offsite/fuzzy/geli`.
 3. Start the seed on mimir in tmux with `sudo /usr/local/sbin/offsite-backup`,
-   or wait for 00:30. On USB 2.0, expect about 2 days for about 5.2 TB.
+   or wait for 00:30. The Dec 2026 seed averaged 50-95 MB/s over USB 3,
+   or 3 to 6 hours a terabyte. If sanoid prunes an hourly snapshot the run
+   had queued, it fails with `dataset does not exist`; run it again and
+   it continues from the newest snapshot both sides share.
    Nightly runs that start in the meantime exit quietly, and the stale
    check stays quiet for up to 7 days while a run is in progress.
-4. When it finishes, compare the dataset lists:
+4. When it finishes, compare the dataset lists for each job, e.g.
    `zfs list -r -o name Store` on mimir and
    `zfs list -r -o name offsite/Store` on fuzzy.
 5. Move fuzzy to its offsite location. The move cuts its power, so it comes
@@ -206,6 +235,8 @@ NAS.
    put the key on a command line, because it would land in shell history.
 2. On the new NAS, create a pool. Then from fuzzy:
    `sudo zfs send -R offsite/Store@<latest> | ssh <new-nas> sudo zfs receive -u <pool>/Store`.
+   Repeat for each target in the table above (without `-R` for
+   `offsite/Backup`, which has no children).
 
 The OpenBao entry also holds `metadata_b64`, the GELI metadata backup. If
 the drive's GELI metadata is ever damaged, decode it to a file and run

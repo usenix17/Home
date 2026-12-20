@@ -68,3 +68,11 @@ test_load_conf_rejects_missing_var() {
   assert_eq 1 $? "exit 1"
   assert_contains "$(cat "$T/err")" "OB_TARGET_HOST" "names the var"
 }
+
+test_load_conf_requires_jobs() {
+  sed_i '/^OB_JOBS=/d' "$T/conf"
+  # shellcheck disable=SC1090
+  ( . "$OB_LIB"; ob_load_conf ) 2> "$T/err"
+  assert_eq 1 $? "exit"
+  assert_contains "$(cat "$T/err")" "OB_JOBS is not set" "named"
+}

@@ -64,11 +64,10 @@ mimir_env() {
   mkdir -p "$T/state"
   printf 'url = "https://discord.com/api/webhooks/x/y"\n' > "$T/curlrc"
   cat > "$T/conf" <<CONF
-OB_SOURCE=Store
+OB_JOBS='Store offsite/Store recursive'
 OB_TARGET_HOST=fuzzy.starnix.net
 OB_TARGET_USER=offsite
 OB_TARGET_POOL=offsite
-OB_TARGET_DATASET=offsite/Store
 OB_SSH_KEY=$T/id_ed25519
 OB_KNOWN_HOSTS=$T/known_hosts
 OB_CURLRC=$T/curlrc
@@ -86,6 +85,11 @@ CONF
   mkstub curl 'cat > "$T/post"; [ ! -e "$T/discord_down" ] || exit 22'
   mkstub lockf '[ ! -e "$T/busy" ] || exit 75; shift 4; exec "$@"'
   mkstub stat '/usr/bin/stat -c %Y "$3" 2>/dev/null || exec /usr/bin/stat -f %m "$3"'
+}
+
+# set_jobs LINES: replace OB_JOBS (later assignment wins when sourced).
+set_jobs() {
+  printf "OB_JOBS='%s'\n" "$1" >> "$T/conf"
 }
 
 # Portable helpers (GNU and BSD userlands).

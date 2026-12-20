@@ -8,8 +8,8 @@ OB_CONF="${OB_CONF:-/usr/local/etc/offsite-backup/offsite-backup.conf}"
 ob_load_conf() {
   # shellcheck disable=SC1090
   . "$OB_CONF"
-  for _v in OB_SOURCE OB_TARGET_HOST OB_TARGET_USER OB_TARGET_POOL \
-    OB_TARGET_DATASET OB_SSH_KEY OB_KNOWN_HOSTS OB_CURLRC OB_STATE_DIR \
+  for _v in OB_JOBS OB_TARGET_HOST OB_TARGET_USER OB_TARGET_POOL \
+    OB_SSH_KEY OB_KNOWN_HOSTS OB_CURLRC OB_STATE_DIR \
     OB_LOCKFILE OB_STALE_HOURS OB_STALE_RUNNING_HOURS; do
     eval "_val=\${$_v:-}"
     if [ -z "$_val" ]; then

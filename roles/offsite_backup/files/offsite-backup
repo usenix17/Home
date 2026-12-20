@@ -1,8 +1,10 @@
 #!/bin/sh
-# offsite-backup: nightly replication of mimir's Store to fuzzy. Never
+# offsite-backup: nightly replication of mimir's pools to fuzzy. Never
 # unlocks fuzzy; if fuzzy is locked or unreachable it fails loudly.
+# Each OB_JOBS line is "SOURCE TARGET MODE", MODE recursive or single.
+# Jobs run in order; one failing does not stop the rest.
 # Exit: 0 ok or already running, 1 config, 2 unreachable, 3 locked,
-# 4 syncoid failed.
+# 4 a job failed.
 set -eu
 PATH="${OFFSITE_PATH:-/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin}"
 
@@ -30,35 +32,69 @@ fail() {
   exit "$1"
 }
 
+# jobs_valid: every non-blank OB_JOBS line has a target inside the pool
+# and a known mode.
+jobs_valid() {
+  _ok=0
+  while read -r _s _d _m _x; do
+    [ -n "$_s" ] || continue
+    case "$_m" in recursive | single) ;; *) _ok=1 ;; esac
+    case "$_d" in "$OB_TARGET_POOL"/?*) ;; *) _ok=1 ;; esac
+    [ -z "$_x" ] || _ok=1
+  done << EOF
+$OB_JOBS
+EOF
+  return "$_ok"
+}
+
+jobs_valid || fail 1 "bad OB_JOBS line in $OB_CONF"
+
 target="$OB_TARGET_USER@$OB_TARGET_HOST"
+set -- -i "$OB_SSH_KEY" -o IdentitiesOnly=yes \
+  -o "UserKnownHostsFile=$OB_KNOWN_HOSTS" -o StrictHostKeyChecking=yes \
+  -o BatchMode=yes -o ConnectTimeout=30 "$target"
 
 rc=0
-ssh -i "$OB_SSH_KEY" -o IdentitiesOnly=yes \
-  -o "UserKnownHostsFile=$OB_KNOWN_HOSTS" -o StrictHostKeyChecking=yes \
-  -o BatchMode=yes -o ConnectTimeout=30 \
-  "$target" zpool list -H -o name "$OB_TARGET_POOL" > /dev/null 2>&1 || rc=$?
+ssh "$@" zpool list -H -o name "$OB_TARGET_POOL" > /dev/null 2>&1 < /dev/null \
+  || rc=$?
 case "$rc" in
   0) ;;
   255) fail 2 "fuzzy unreachable" ;;
   *) fail 3 "fuzzy is LOCKED: run offsite-unlock" ;;
 esac
 
-set -- --recursive --no-sync-snap --no-privilege-elevation --no-rollback \
-  '--include-snaps=^autosnap_' --compress=none --sendoptions=Lce \
-  --recvoptions=u "--sshkey=$OB_SSH_KEY" \
-  --sshoption=IdentitiesOnly=yes \
-  "--sshoption=UserKnownHostsFile=$OB_KNOWN_HOSTS" \
-  --sshoption=StrictHostKeyChecking=yes
-if [ -n "$OB_BWLIMIT" ]; then
-  set -- "$@" "--target-bwlimit=$OB_BWLIMIT"
-fi
-set -- "$@" "$OB_SOURCE" "$target:$OB_TARGET_DATASET"
-
 log="$OB_STATE_DIR/last_run.log"
-rc=0
-syncoid "$@" > "$log" 2>&1 || rc=$?
-if [ "$rc" -ne 0 ]; then
-  fail 4 "syncoid failed (exit $rc); see $log on mimir"
+: > "$log"
+failed=""
+# stdin is the job list, so ssh and syncoid read /dev/null instead.
+while read -r src dst mode; do
+  [ -n "$src" ] || continue
+  printf '=== %s -> %s\n' "$src" "$dst" >> "$log"
+  parent=${dst%/*}
+  if [ "$parent" != "$OB_TARGET_POOL" ] \
+    && ! ssh "$@" zfs create -p -u "$parent" >> "$log" 2>&1 < /dev/null; then
+    failed="$failed, $src (cannot create $parent)"
+    continue
+  fi
+  rec=""
+  [ "$mode" = recursive ] && rec=--recursive
+  rc=0
+  # shellcheck disable=SC2086 # $rec is empty or one word
+  syncoid $rec --no-sync-snap --no-privilege-elevation --no-rollback \
+    '--include-snaps=^autosnap_' --compress=none --sendoptions=Lce \
+    --recvoptions=u "--sshkey=$OB_SSH_KEY" \
+    --sshoption=IdentitiesOnly=yes \
+    "--sshoption=UserKnownHostsFile=$OB_KNOWN_HOSTS" \
+    --sshoption=StrictHostKeyChecking=yes \
+    ${OB_BWLIMIT:+"--target-bwlimit=$OB_BWLIMIT"} \
+    "$src" "$target:$dst" >> "$log" 2>&1 < /dev/null || rc=$?
+  [ "$rc" -eq 0 ] || failed="$failed, $src (exit $rc)"
+done << EOF
+$OB_JOBS
+EOF
+
+if [ -n "$failed" ]; then
+  fail 4 "replication failed for ${failed#, }; see $log on mimir"
 fi
 
 date +%s > "$OB_STATE_DIR/last_success"
