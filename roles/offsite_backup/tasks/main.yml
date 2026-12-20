@@ -4,11 +4,11 @@
   ansible.builtin.assert:
     that:
       - job.source is match('^[A-Za-z0-9_.:-]+(/[A-Za-z0-9_.:-]+)*$')
-      - job.target is match('^' ~ offsite_backup_target_pool ~ '(/[A-Za-z0-9_.:-]+)+$')
+      - job.target is match('^' ~ (offsite_backup_target_pool | regex_escape) ~ '(/[A-Za-z0-9_.:-]+)+$')
       - job.mode in ['recursive', 'single']
       - job.retention in offsite_backup_retention
       - offsite_backup_jobs | map(attribute='target')
-        | select('match', job.target ~ '(/|$)') | list | length == 1
+        | select('match', (job.target | regex_escape) ~ '(/|$)') | list | length == 1
     fail_msg: >-
       Bad offsite_backup_jobs entry {{ job }}: needs a valid source, a target
       under {{ offsite_backup_target_pool }}/ that no other target equals or

@@ -47,6 +47,13 @@ are sent, so a tree without them can't be added as is.
   files, so each snapshot pins deleted data. fuzzy keeps the same 7
   dailies as mimir; longer retention filled mimir's `Backup` pool in
   October 2026.
+- **7-day limit for the borg trees.** mimir keeps only 7 dailies of
+  `Backup` and `Vault`. If fuzzy misses 7 nights in a row (locked or
+  unreachable), mimir prunes the last snapshot both sides share, and those
+  two jobs fail every night after. Recover by destroying
+  `offsite/Backup` and `offsite/Vault/borgwarehouse-jason` on fuzzy and
+  letting the next run send them again in full (about 2.3T). The 72-hour
+  stale alert leaves about 4 days to unlock fuzzy before that happens.
 - Each job runs even if an earlier one failed. One failure fails the
   night: Discord names the failed sources, and `last_run.log` has a
   `=== source -> target` section per job.
@@ -236,7 +243,8 @@ NAS.
 2. On the new NAS, create a pool. Then from fuzzy:
    `sudo zfs send -R offsite/Store@<latest> | ssh <new-nas> sudo zfs receive -u <pool>/Store`.
    Repeat for each target in the table above (without `-R` for
-   `offsite/Backup`, which has no children).
+   `offsite/Backup`, which has no children). Create `<pool>/Vault` before
+   receiving `borgwarehouse-jason` into it.
 
 The OpenBao entry also holds `metadata_b64`, the GELI metadata backup. If
 the drive's GELI metadata is ever damaged, decode it to a file and run

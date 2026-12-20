@@ -78,7 +78,8 @@ credential.
   `/kronos/IaC`, following the conventions of existing roles (`zfs`,
   `smartd`, etc.). fuzzy also gets the fleet-wide `freebsd` baseline
   (FreeIPA, sudoers), by sasha's decision on 2026-12-05.
-- **G6 (Should):** fuzzy keeps a longer history than mimir does.
+- **G6 (Should):** fuzzy keeps a longer history than mimir does. (Except
+  the borg trees added in 10.1, which keep mimir's 7 dailies.)
 - **G7 (Should):** No successful backup for 72 hours raises a Discord alert,
   whatever the cause.
 
@@ -470,6 +471,11 @@ By sasha:
   deleted data; long retention filled mimir's `Backup` pool in Oct 2026.
 - Deploy to mimir only after the drive's first long SMART self-test
   passes, so the first copy of the new pools doesn't overlap it.
+- Accepted limit: mimir keeps only 7 dailies of the borg trees, so if fuzzy
+  misses 7 nights in a row, the last common snapshot is pruned on mimir and
+  those jobs fail until their targets are destroyed and re-seeded (about
+  2.3T). Store and Comet keep 3 monthlies on mimir, so they tolerate a
+  much longer outage.
 
 By the builder (review these):
 
@@ -499,7 +505,8 @@ By the builder (review these):
   `offsite-ctl`.
 - The unlock script uses the `bao` CLI and sasha's own login, and mimir gets
   no AppRole.
-- Retention on fuzzy: 24 hourlies, 30 dailies, 12 monthlies. Pruning runs
+- Retention on fuzzy: 24 hourlies, 30 dailies, 12 monthlies (7 dailies
+  for the borg trees, see 10.1). Pruning runs
   from a cron on fuzzy, only while unlocked.
 - Nightly run at 00:30. Staleness check daily at 09:00, alerting at 72
   hours.
