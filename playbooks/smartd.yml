@@ -1,9 +1,8 @@
 ---
 # S.M.A.R.T. disk monitoring with Discord alerts for the storage host (mimir)
-# and the offsite backup target (fuzzy). mimir requires
-# `vault_smartd_discord_webhook` (ansible-vault) -- see
-# inventory/group_vars/storage.yml. fuzzy sets its webhook and self-test
-# schedule in inventory/group_vars/offsite.yml.
+# and the offsite backup target (fuzzy). Both alert through the offsite backup
+# webhook: see inventory/group_vars/storage.yml and offsite.yml. fuzzy also
+# sets its own self-test schedule there.
 - name: "SMART disk monitoring"
   hosts: "storage:offsite"
   become: true
