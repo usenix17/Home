@@ -11,7 +11,6 @@
 #   vault_certbot_cloudflare_api_token: "<Cloudflare API token>"
 #   vault_graylog_password_secret: "<the OLD graylog password_secret>"
 #   vault_graylog_root_password_sha2: "<intended admin sha256 hash>"
-#   vault_smartd_discord_webhook: "<Discord webhook URL for smartd alerts>"
 
 # Non-secret MinIO overrides can go here if you need to diverge from the
 # role defaults (roles/bastille_minio/defaults/main.yml), e.g.:
@@ -22,6 +21,10 @@
 # roles/freebsd_swap.
 freebsd_swap_devices:
   - /dev/gpt/swap1
+
+# smartd (playbooks/smartd.yml) alerts through the offsite backup webhook,
+# which is vaulted in host_vars/mimir.starnix.net.yml.
+smartd_discord_webhook: "{{ vault_offsite_backup_discord_webhook }}"
 
 # --- NFS exports (backported from mimir's hand-maintained /etc/exports, now
 # managed by roles/nfs -> templates/exports.j2). The role appends the krb5 sec
