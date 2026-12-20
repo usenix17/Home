@@ -1,5 +1,5 @@
 ---
-# mimir: nightly push of Store to fuzzy. No task here may run zfs or zpool:
+# mimir: nightly push of its pools to fuzzy. No task here may run zfs or zpool:
 # mimir's pools and datasets must not change (spec anti-goal). mimir holds
 # no OpenBao credential; it can't unlock fuzzy, only fail loudly.
 

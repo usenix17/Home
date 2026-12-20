@@ -1,5 +1,25 @@
 ---
 
+- name: "Check the replication jobs"
+  ansible.builtin.assert:
+    that:
+      - job.source is match('^[A-Za-z0-9_.:-]+(/[A-Za-z0-9_.:-]+)*$')
+      - job.target is match('^' ~ (offsite_backup_target_pool | regex_escape) ~ '(/[A-Za-z0-9_.:-]+)+$')
+      - job.mode in ['recursive', 'single']
+      - job.retention in offsite_backup_retention
+      - offsite_backup_jobs | map(attribute='target')
+        | select('match', (job.target | regex_escape) ~ '(/|$)') | list | length == 1
+    fail_msg: >-
+      Bad offsite_backup_jobs entry {{ job }}: needs a valid source, a target
+      under {{ offsite_backup_target_pool }}/ that no other target equals or
+      sits inside, mode recursive or single, and a retention key of
+      offsite_backup_retention.
+    quiet: true
+  loop: "{{ offsite_backup_jobs }}"
+  loop_control:
+    loop_var: job
+    label: "{{ job.source }}"
+
 - name: "Check which side of the offsite backup this play configures"
   ansible.builtin.assert:
     that:

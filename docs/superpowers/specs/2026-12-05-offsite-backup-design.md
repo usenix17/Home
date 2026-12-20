@@ -63,7 +63,8 @@ credential.
 ### Goals
 
 - **G1 (Must):** Replicate every dataset under mimir's `Store` pool,
-  recursively, to fuzzy, automatically every night.
+  recursively, to fuzzy, automatically every night. Extended 2026-12-20 to
+  `Comet`, `Backup` and `Vault` (see 10.1).
 - **G2 (Must):** The fuzzy backup drive is GELI-encrypted. Its key exists
   only in OpenBao, in sasha's password manager, and in kernel memory on fuzzy
   while attached.
@@ -77,13 +78,15 @@ credential.
   `/kronos/IaC`, following the conventions of existing roles (`zfs`,
   `smartd`, etc.). fuzzy also gets the fleet-wide `freebsd` baseline
   (FreeIPA, sudoers), by sasha's decision on 2026-12-05.
-- **G6 (Should):** fuzzy keeps a longer history than mimir does.
+- **G6 (Should):** fuzzy keeps a longer history than mimir does. (Except
+  the borg trees added in 10.1, which keep mimir's 7 dailies.)
 - **G7 (Should):** No successful backup for 72 hours raises a Discord alert,
   whatever the cause.
 
 ### Non-goals
 
-- Backing up `Comet`, `Backup`, `Vault`, or `zroot` on mimir.
+- Backing up `zroot` on mimir. (`Comet`, `Backup` and `Vault` were
+  non-goals until 2026-12-20; see 10.1.)
 - Making fuzzy a file server, or browsable without an unlock.
 - Automating the FreeBSD install on the Mac Mini or its Nebula enrollment
   (both are one-time manual steps, documented in the role README).
@@ -250,7 +253,8 @@ Two independent paths, with no overlap in what they can do:
 
 - sanoid config on fuzzy: `offsite/Store`, `recursive = yes`,
   `autosnap = no`, `autoprune = yes`, `hourly = 24`, `daily = 30`,
-  `monthly = 12`, `yearly = 0`.
+  `monthly = 12`, `yearly = 0`. The trees added in 10.1 get their own
+  sections: `offsite/Comet` as for Store, the borg trees 7 daily only.
 - `offsite-prune` (root cron on fuzzy, daily at 12:00): exits quietly if the
   pool isn't imported, or if a `zfs receive` is running. Otherwise it runs
   `sanoid --prune-snapshots`.
@@ -445,7 +449,8 @@ Rotating the key is optional, since it only opens the stolen drive.
 
 ### Made by sasha
 
-- Back up all of `Store`, recursively. Nothing else.
+- Back up all of `Store`, recursively. Nothing else. (Superseded
+  2026-12-20 by 10.1.)
 - No changes to mimir's pools. Jobs and scripts on mimir are fine.
 - Unlock is manual, run by sasha. Backups are automatic and fail loudly when
   fuzzy is locked.
@@ -455,6 +460,39 @@ Rotating the key is optional, since it only opens the stolen drive.
 - Seed over the home LAN. Slow USB 2.0 seeding is accepted.
 - Implementation as a new Ansible role in `/kronos/IaC`.
 - Backup failures alert via a Discord webhook.
+
+### 10.1 More pools (2026-12-20)
+
+By sasha:
+
+- Also back up `Comet`, `Backup` and `Vault`.
+- fuzzy keeps 7 daily snapshots of the borg data in `Backup` and `Vault`,
+  as mimir does. Borg rewrites its segment files, so each snapshot pins
+  deleted data; long retention filled mimir's `Backup` pool in Oct 2026.
+- Deploy to mimir only after the drive's first long SMART self-test
+  passes, so the first copy of the new pools doesn't overlap it.
+- Accepted limit: mimir keeps only 7 dailies of the borg trees, so if fuzzy
+  misses 7 nights in a row, the last common snapshot is pruned on mimir and
+  those jobs fail until their targets are destroyed and re-seeded (about
+  2.3T). Store and Comet keep 3 monthlies on mimir, so they tolerate a
+  much longer outage.
+
+By the builder (review these):
+
+- Sources run as an ordered list of jobs (`offsite_backup_jobs`), each with
+  a target under `offsite/`, a mode and a retention schedule. Every job runs
+  even if an earlier one failed; any failure fails the night and names the
+  failed sources.
+- `Backup` is sent non-recursively: its children (TrueNAS-era `.system`,
+  an empty `letsencrypt`) have no snapshots. Snapshotting them would change
+  mimir, which the anti-goals forbid.
+- `Vault`: only `Vault/borgwarehouse-jason` is sent, to
+  `offsite/Vault/borgwarehouse-jason`. Vault's root is empty and
+  unsnapshotted. `offsite-backup` creates the `offsite/Vault` parent with
+  `zfs create -p -u` over the backup key, under the existing `create`
+  delegation.
+- `Vault/borgwarehouse-jason` is Jason's backup data. It now also sits on
+  fuzzy, under the same GELI encryption as everything else.
 
 ### Made by the designer (review these)
 
@@ -467,7 +505,8 @@ Rotating the key is optional, since it only opens the stolen drive.
   `offsite-ctl`.
 - The unlock script uses the `bao` CLI and sasha's own login, and mimir gets
   no AppRole.
-- Retention on fuzzy: 24 hourlies, 30 dailies, 12 monthlies. Pruning runs
+- Retention on fuzzy: 24 hourlies, 30 dailies, 12 monthlies (7 dailies
+  for the borg trees, see 10.1). Pruning runs
   from a cron on fuzzy, only while unlocked.
 - Nightly run at 00:30. Staleness check daily at 09:00, alerting at 72
   hours.

@@ -1,10 +1,12 @@
 # {{ ansible_managed }}
 # Sourced by offsite-backup and offsite-stale (sh syntax).
-OB_SOURCE={{ offsite_backup_source }}
+# OB_JOBS: one "SOURCE TARGET MODE" line per dataset tree, run in order.
+OB_JOBS='{% for job in offsite_backup_jobs %}
+{{ job.source }} {{ job.target }} {{ job.mode }}
+{% endfor %}'
 OB_TARGET_HOST={{ offsite_backup_target_host }}
 OB_TARGET_USER={{ offsite_backup_target_user }}
 OB_TARGET_POOL={{ offsite_backup_target_pool }}
-OB_TARGET_DATASET={{ offsite_backup_target_dataset }}
 OB_SSH_KEY={{ offsite_backup_ssh_key }}
 OB_KNOWN_HOSTS={{ offsite_backup_known_hosts }}
 OB_CURLRC={{ offsite_backup_curlrc }}
