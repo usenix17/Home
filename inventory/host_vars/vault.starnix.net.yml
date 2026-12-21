@@ -7,3 +7,9 @@
 # so a re-enrollment keeps it; an agent already enrolled is assigned on the
 # manager with `agent_groups -a -i <id> -g <group>`.
 wazuh_agent_group: "default,debian,openbao"
+
+# No `cloud` account here: log in as root with the plain key.
+ansible_user: "root"
+
+# sshd on this host already reads its trusted CA keys from this path.
+ssh_trusted_ca_path: "/etc/ssh/trusted-user-ca-keys.pem"
