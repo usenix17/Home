@@ -150,6 +150,7 @@ all:
         huginn.starnix.net:
         fuzzy.starnix.net:
         omnios.starnix.net:
+        vault.starnix.net:
 
   vars:
     ansible_ssh_common_args: "-o ControlMaster=auto -o ControlPersist=60m -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o LogLevel=QUIET"

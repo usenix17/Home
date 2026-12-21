@@ -24,5 +24,9 @@ sky_pass: !vault |
 
 # OpenBao SSH user CA public keys trusted by sshd (roles/ssh_trusted_ca).
 ssh_ca_keys:
-  # RSA 4096 SHA256:AAF2/4Z6avf2x/iSn41jcUmOEgYmRB2k+JG9ztIcvIU (ssh-client-signer)
+  # RSA, retiring: ssh-client-signer
+  # SHA256:AAF2/4Z6avf2x/iSn41jcUmOEgYmRB2k+JG9ztIcvIU
   - "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDnHmAo1KLbf2QWCgaFII4ZmnL8sJ12WzAnjjY76rjk5OfU+hvMvGtwWcN3KywiJ+26Rt63bLhVrFdtdeoRuP3S+xc3p+6lJBnCuc0/bwYdDtUamNuNKxZxiOdO08psTQyZdvZ1uiWlo0wPYI1uZ5fTr3us1Y4c4UWWtj7V4sDyhKBB/P4KETYf8adnrZu9xuGTHaoeipEIWaI9jIgtD54b1szwZJ0IxbmMjS/pPSm8SQ/A9GLMFkD/FqmuSulO66fT5j8Exuk9FAnSB8AiF3O6Q/vQrEVKAANDFiGRCdSF2ZmmRQq6BXsWXo0D66piDNHIIKcerdSMgSiZ4AwOUg0n2GgiznCWSE2ST2hPBJxvc9Rbs0ReDB8faQrUtGjupeaUpWl5iHMnVIgMgD1EeJNcUc0SSfHrkVILsYHv+g9AzQmDDfeRimsxi7mFU2hAbHXGaDPu1HFaUbVPxNsdhKnVRHbsDhafCFNDJdS960bpUjpvfCMcQQN9RFwwFPdSfGDAsuxHuMSpVk1t4ABSEWowvvhZ/oO8Pyff2FiHmLAgfQl5REyZUxfc915ysiYBx348fC4P3SFs3nDCwSbTRRF50UULUOnf6zh8bfAPummxnIySIrboq7zeWIB03pM+Wt9Xm2Uojxj2Q2fIo0dWRV6lmIQ/Bfw33R1MA02R+aGx/Q=="
+  # Ed25519, current: ssh-client-signer-ed25519
+  # SHA256:ulZhqHoBokjNTvZcFoJAvm9TeVSFSo1FmjjivHmHnqI
+  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAI7YI9r1MF0eZBcz/Afgv7FsEl40m2XheP6dV55GIW3"
