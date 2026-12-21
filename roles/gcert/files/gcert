@@ -11,7 +11,7 @@ BAO_ADDR="$VAULT_ADDR"
 export PATH VAULT_ADDR BAO_ADDR
 
 OIDC_ROLE="authentik-admin"
-SSH_PATH="ssh-client-signer"
+SSH_PATH="ssh-client-signer-ed25519"
 ROLE_USER="default-user"
 ROLE_ROOT="root-role"
 

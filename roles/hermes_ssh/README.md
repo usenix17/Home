@@ -7,8 +7,8 @@ never holds an OpenBao credential.
 ## How it works
 
 - **OpenBao** (`usenix17/vault`, `hermes.tf`): signing role
-  `ssh-client-signer/roles/hermes` (principal `hermes` only, `permit-pty`
-  only, ed25519, 1h), policy `hermes-ssh-sign`, AppRole `hermes-ssh`.
+  `ssh-client-signer-ed25519/roles/hermes` (principal `hermes` only,
+  `permit-pty` only, ed25519, 1h), policy `hermes-ssh-sign`, AppRole `hermes-ssh`.
 - **Targets** (group `hermes_ssh_targets`): a local `hermes` account with a
   locked password and no `authorized_keys`. Hosts already trust the CA
   (`TrustedUserCAKeys`), and with no `AuthorizedPrincipalsFile` a cert for
