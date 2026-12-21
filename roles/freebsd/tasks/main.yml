@@ -218,23 +218,9 @@
 
 # --- SSH ---
 
-- name: "Write SSH CA public key"
-  ansible.builtin.copy:
-    content: "{{ ssh_ca }}"
-    dest: "/etc/ssh/trusted-CA.pem"
-    owner: "root"
-    group: "wheel"
-    mode: "0644"
-  notify: restart-sshd
-
-- name: "Ensure TrustedUserCAKeys is set in sshd_config"
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config
-    regexp: "^#?TrustedUserCAKeys"
-    line: "TrustedUserCAKeys /etc/ssh/trusted-CA.pem"
-    state: present
-    validate: "/usr/sbin/sshd -T -f %s"
-  notify: restart-sshd
+- name: "Trust the OpenBao SSH user CA"
+  ansible.builtin.include_role:
+    name: "ssh_trusted_ca"
 
 - name: "Ensure PubkeyAuthentication is enabled in sshd_config"
   ansible.builtin.lineinfile:

@@ -1,0 +1,6 @@
+---
+- name: "Trust the OpenBao SSH user CA"
+  hosts: "ssh_ca_trust"
+  become: true
+  roles:
+    - role: "ssh_trusted_ca"

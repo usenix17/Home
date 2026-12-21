@@ -7,7 +7,7 @@
 #   ansible_become: true
 #   ansible_become_method: pfexec      # cloud has the Primary Administrator profile
 # Requires (same as the freebsd role): become_pass (IPA admin pw for enrollment)
-# and ssh_ca (Vault SSH CA public key). Control node (bork) needs the ipa CLI.
+# and ssh_ca_keys (OpenBao SSH CA public keys). Control node (bork) needs the ipa CLI.
 
 - name: "Enroll host in FreeIPA"
   ansible.builtin.import_role:
@@ -117,23 +117,9 @@
 
 # === SSH (Vault-signed user certificates) ===
 
-- name: "Write SSH CA public key"
-  ansible.builtin.copy:
-    content: "{{ ssh_ca }}"
-    dest: /etc/ssh/trusted-CA.pem
-    mode: "0644"
-    owner: root
-    group: sys
-  notify: restart ssh
-
-- name: "Ensure TrustedUserCAKeys is set in sshd_config"
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config
-    regexp: "^#?TrustedUserCAKeys"
-    line: "TrustedUserCAKeys /etc/ssh/trusted-CA.pem"
-    state: present
-    validate: "/usr/sbin/sshd -t -f %s"
-  notify: restart ssh
+- name: "Trust the OpenBao SSH user CA"
+  ansible.builtin.include_role:
+    name: "ssh_trusted_ca"
 
 - name: "Ensure PubkeyAuthentication is enabled in sshd_config"
   ansible.builtin.lineinfile:

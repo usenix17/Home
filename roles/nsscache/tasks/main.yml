@@ -1,9 +1,5 @@
 ---
 
-- name: "Assert ssh_ca is defined"
-  ansible.builtin.assert:
-    that: ssh_ca is defined and ssh_ca | length > 0
-    fail_msg: "ssh_ca must be set in group_vars or host_vars before running this role"
 
 # --- Package installation ---
 
@@ -183,23 +179,9 @@
 
 # --- SSH CA ---
 
-- name: "Write SSH CA public key"
-  ansible.builtin.copy:
-    content: "{{ ssh_ca }}"
-    dest: "/etc/ssh/trusted-CA.pem"
-    owner: "root"
-    group: "root"
-    mode: "0644"
-  notify: "Restart sshd"
-
-- name: "Ensure TrustedUserCAKeys is set in sshd_config"
-  ansible.builtin.lineinfile:
-    path: "/etc/ssh/sshd_config"
-    regexp: "^#?TrustedUserCAKeys"
-    line: "TrustedUserCAKeys /etc/ssh/trusted-CA.pem"
-    state: "present"
-    validate: "/usr/sbin/sshd -T -f %s"
-  notify: "Restart sshd"
+- name: "Trust the OpenBao SSH user CA"
+  ansible.builtin.include_role:
+    name: "ssh_trusted_ca"
 
 - name: "Ensure PubkeyAuthentication is enabled in sshd_config"
   ansible.builtin.lineinfile:

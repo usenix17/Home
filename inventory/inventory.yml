@@ -138,6 +138,19 @@ all:
         hecate.starnix.net:
           server: true
 
+    # sshd trusts the OpenBao SSH user CA (playbooks/ssh_trusted_ca.yml).
+    ssh_ca_trust:
+      hosts:
+        bork.starnix.net:
+        print.starnix.net:
+        sky.starnix.net:
+        ipa9.starnix.net:
+        mimir.starnix.net:
+        beastyboi.starnix.net:
+        huginn.starnix.net:
+        fuzzy.starnix.net:
+        omnios.starnix.net:
+
   vars:
     ansible_ssh_common_args: "-o ControlMaster=auto -o ControlPersist=60m -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o LogLevel=QUIET"
     ansible_user: "cloud"
