@@ -1,0 +1,9 @@
+---
+# OpenSSH public keys of the user CAs that sshd trusts, one per entry.
+# Set in inventory/group_vars/all/main.yml; no default on purpose.
+# ssh_ca_keys: []
+
+ssh_trusted_ca_path: "/etc/ssh/trusted-CA.pem"
+ssh_trusted_ca_sshd: "/usr/sbin/sshd"
+ssh_trusted_ca_group: >-
+  {{ {'FreeBSD': 'wheel', 'Solaris': 'sys'}.get(ansible_os_family, 'root') }}

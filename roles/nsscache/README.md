@@ -7,7 +7,7 @@ working when FreeIPA is down. FreeBSD hosts use sssd against FreeIPA
 instead.
 
 This role automates the manual steps in the upstream client guide, and
-also installs the Vault SSH CA as `TrustedUserCAKeys` (`ssh_ca` must be
+also installs the Vault SSH CA as `TrustedUserCAKeys` (`ssh_ca_keys` must be
 set in group_vars or host_vars).
 
 ## Docs

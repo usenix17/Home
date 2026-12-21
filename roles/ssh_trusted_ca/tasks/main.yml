@@ -1,0 +1,27 @@
+---
+- name: "Assert ssh_ca_keys is set"
+  ansible.builtin.assert:
+    that:
+      - ssh_ca_keys is defined
+      - ssh_ca_keys is sequence and ssh_ca_keys is not string
+      - ssh_ca_keys | length > 0
+    fail_msg: "ssh_ca_keys must be a non-empty list in group_vars or host_vars"
+    quiet: true
+
+- name: "Write trusted SSH CA public keys"
+  ansible.builtin.copy:
+    content: "{{ ssh_ca_keys | join('\n') }}"
+    dest: "{{ ssh_trusted_ca_path }}"
+    owner: "root"
+    group: "{{ ssh_trusted_ca_group }}"
+    mode: "0644"
+  notify: "Restart sshd for CA trust"
+
+- name: "Ensure TrustedUserCAKeys is set in sshd_config"
+  ansible.builtin.lineinfile:
+    path: "/etc/ssh/sshd_config"
+    regexp: "^#?TrustedUserCAKeys"
+    line: "TrustedUserCAKeys {{ ssh_trusted_ca_path }}"
+    state: "present"
+    validate: "{{ ssh_trusted_ca_sshd }} -t -f %s"
+  notify: "Restart sshd for CA trust"
