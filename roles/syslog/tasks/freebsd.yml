@@ -3,7 +3,7 @@
 # Graylog reliably -- Graylog does not ingest its RFC3164 output, and its fixed
 # source port 514 is dropped by some host firewalls (pf). So native syslogd
 # forwards locally to rsyslog, which relays to Graylog in RFC5424 from an
-# ephemeral source port -- exactly like the Linux/OmniOS hosts.
+# ephemeral source port -- exactly like the Linux hosts.
 #
 # NOTE: requires a healthy pkg database (some hosts may need `pkg upgrade` first
 # to clear repo/installed version conflicts before rsyslog can install).

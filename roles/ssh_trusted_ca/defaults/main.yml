@@ -6,4 +6,4 @@
 ssh_trusted_ca_path: "/etc/ssh/trusted-CA.pem"
 ssh_trusted_ca_sshd: "/usr/sbin/sshd"
 ssh_trusted_ca_group: >-
-  {{ {'FreeBSD': 'wheel', 'Solaris': 'sys'}.get(ansible_os_family, 'root') }}
+  {{ 'wheel' if ansible_os_family == 'FreeBSD' else 'root' }}

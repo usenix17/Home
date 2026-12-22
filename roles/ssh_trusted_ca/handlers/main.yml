@@ -4,15 +4,8 @@
   changed_when: false
   listen: "Restart sshd for CA trust"
 
-- name: "Restart sshd (illumos)"
-  ansible.builtin.command: "svcadm restart svc:/network/ssh:default"
-  changed_when: true
-  when: ansible_os_family == 'Solaris'
-  listen: "Restart sshd for CA trust"
-
 - name: "Restart sshd"
   ansible.builtin.service:
     name: "{{ 'ssh' if ansible_os_family == 'Debian' else 'sshd' }}"
     state: "restarted"
-  when: ansible_os_family != 'Solaris'
   listen: "Restart sshd for CA trust"

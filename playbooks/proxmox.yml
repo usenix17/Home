@@ -6,8 +6,3 @@
     - pve_deadman
     - pve_vm_guard
     - pve_zfs_tuning
-
-- name: "hecate baseline"
-  hosts: hecate.starnix.net
-  roles:
-    - arp_ignore
