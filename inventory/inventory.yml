@@ -37,7 +37,6 @@ all:
     freebsd:
       hosts:
         beastyboi.starnix.net:
-        freebsd15.starnix.net:
         huginn.starnix.net:
         mimir.starnix.net:
         fuzzy.starnix.net:
@@ -83,7 +82,6 @@ all:
         print.starnix.net:
         mimir.starnix.net:
         beastyboi.starnix.net:
-        freebsd15.starnix.net:
         bork.starnix.net:
         vault.starnix.net:
         selene.starnix.net:
