@@ -75,7 +75,7 @@ all:
 
     # Hosts running the Wazuh agent that the wazuh_agent role manages
     # (installs on FreeBSD/Debian/Arch; on RedHat sets enrollment groups only).
-    # macOS, OmniOS, and the router run agents too but are not covered by the
+    # macOS and the router run agents too but are not covered by the
     # role, so they stay hand-managed and are omitted here.
     wazuh_agents:
       hosts:
@@ -85,7 +85,6 @@ all:
         beastyboi.starnix.net:
         freebsd15.starnix.net:
         bork.starnix.net:
-        hecate.starnix.net:
         vault.starnix.net:
         selene.starnix.net:
         huginn.starnix.net:
@@ -101,17 +100,6 @@ all:
     hermes_ssh_signer:
       hosts:
         bork.starnix.net:
-
-    omnios:
-      hosts:
-        omnios.starnix.net:
-      vars:
-        ansible_python_interpreter: "/usr/bin/python3"
-        ansible_become_method: pfexec
-        # illumos pfexec only takes "pfexec [-P privset] cmd [arg..]"; it rejects
-        # the sudo default flags (-H -S -n). Run the command through a shell so the
-        # become plugin emits: pfexec /bin/sh -c '<cmd>'
-        ansible_become_flags: "/bin/sh -c"
 
     proxmox:
       hosts:
@@ -134,8 +122,6 @@ all:
     iron:
       hosts:
         bork.starnix.net:
-          server: true
-        hecate.starnix.net:
           server: true
 
     # sshd trusts the OpenBao SSH user CA (playbooks/ssh_trusted_ca.yml).

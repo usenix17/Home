@@ -8,9 +8,8 @@ ip:192.168.1.86/32@StarnixMedia
 host:"media.starnix.net"@StarnixMedia
 host:"gellyfin.starnix.net"@StarnixMedia
 
-# Storage / NAS (mimir, omnios, zfs box, NAS)
+# Storage / NAS (mimir)
 ip:192.168.1.75/32@StarnixStorage
-ip:192.168.1.76/32@StarnixStorage
 ip:192.168.1.57/32@StarnixStorage
 
 # DNS resolvers (beastyboi unbound, unbound2, knot ns1)

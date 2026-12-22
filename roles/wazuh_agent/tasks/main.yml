@@ -1,6 +1,6 @@
 ---
 # Guard: install on FreeBSD / Debian / Arch; on RedHat only set the
-# enrollment groups. Skip anything else (macOS, OmniOS, routers) cleanly so
+# enrollment groups. Skip anything else (macOS, routers) cleanly so
 # the play can target a broad host set.
 # `--tags wazuh_agent_groups` runs only the enrollment groups edit, for hosts
 # whose agent was installed some other way.
