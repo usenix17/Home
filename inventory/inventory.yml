@@ -149,7 +149,6 @@ all:
         beastyboi.starnix.net:
         huginn.starnix.net:
         fuzzy.starnix.net:
-        omnios.starnix.net:
         vault.starnix.net:
 
   vars:
