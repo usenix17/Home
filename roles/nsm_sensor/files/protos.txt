@@ -35,9 +35,6 @@ host:"warp.starnix.net"@StarnixBastion
 # Kubernetes / Omega subnet + ingress
 ip:192.168.7.0/24@StarnixK8s
 
-# Proxmox mgmt
-ip:192.168.1.181/32@StarnixProxmox
-
 # External: NextDNS (resolver upstream)
 host:"nextdns.io"@NextDNS
 ip:45.90.28.0/32@NextDNS

@@ -1,6 +1,6 @@
 ---
 # Deploy the pf-based Wazuh Active Response to a FreeBSD Wazuh agent. Works on
-# hosts with an EXISTING hand-maintained pf.conf (beastyboi, freebsd15) as well
+# hosts with an EXISTING hand-maintained pf.conf (beastyboi) as well
 # as ones with none (mimir): it INSERTS the wazuh block-table + rule, and only
 # creates a minimal pf.conf when the host has none. It never overwrites an
 # existing ruleset. Safe to run with wazuh_pf_enable=false (stages without
