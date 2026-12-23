@@ -10,8 +10,8 @@ offsite_backup_target_host: "fuzzy.starnix.net"
 offsite_backup_target_user: "offsite"
 offsite_backup_target_pool: "offsite"
 
-# What mimir replicates, in this order. Only sanoid's autosnap_ snapshots
-# are sent, so every dataset sent must have them. mode: recursive sends
+# What mimir replicates, in this order. Only sanoid's daily and monthly
+# autosnap_ snapshots are sent, so every dataset sent must have them. mode: recursive sends
 # the dataset and all its children, single only the dataset itself.
 # retention names a schedule in offsite_backup_retention.
 #   Backup: single, because its TrueNAS-era children have no snapshots.
@@ -53,7 +53,7 @@ offsite_backup_lighthouses:
 # pins deleted data (long retention filled mimir's Backup pool in Oct
 # 2026). Keep the same 7 dailies mimir keeps.
 offsite_backup_retention:
-  standard: { hourly: 24, daily: 30, monthly: 12, yearly: 0 }
+  standard: { hourly: 0, daily: 30, monthly: 12, yearly: 0 }
   borg: { hourly: 0, daily: 7, monthly: 0, yearly: 0 }
 
 # mimir-side paths and thresholds (rendered into offsite-backup.conf).

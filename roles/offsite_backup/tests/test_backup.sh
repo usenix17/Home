@@ -68,7 +68,8 @@ test_syncoid_exact_args() {
   "$BACKUP"
   l=$(grep '^syncoid ' "$CALLS")
   for f in --recursive --no-sync-snap --no-privilege-elevation --no-rollback \
-    "--include-snaps=^autosnap_" --compress=none --sendoptions=Lce \
+    '--include-snaps=^autosnap_.*_(daily|monthly)$ ' \
+    --compress=none --sendoptions=Lce \
     "--recvoptions=u " "--sshkey=$T/id_ed25519" \
     "--sshoption=IdentitiesOnly=yes" \
     "--sshoption=UserKnownHostsFile=$T/known_hosts" \
@@ -76,6 +77,8 @@ test_syncoid_exact_args() {
     "Store offsite@fuzzy.starnix.net:offsite/Store"; do
     assert_contains "$l" "$f" "has $f"
   done
+  # Hourlies age off mimir before the next night's run.
+  assert_not_contains "$l" "--include-snaps=^autosnap_ " "no hourlies"
   assert_not_contains "$l" "force-delete" "never force-delete"
   assert_not_contains "$l" "bookmark" "never bookmarks"
   assert_not_contains "$l" "mountpoint" "no -x mountpoint (needs extra delegation)"
@@ -170,7 +173,7 @@ Store offsite/Store recursive'
   echo 1 > "$T/create_rc"
   "$BACKUP" 2> /dev/null
   assert_eq 4 $? "exit"
-  assert_not_contains "$(cat "$CALLS")" "syncoid --recursive --no-sync-snap --no-privilege-elevation --no-rollback --include-snaps=^autosnap_ --compress=none --sendoptions=Lce --recvoptions=u --sshkey=$T/id_ed25519 --sshoption=IdentitiesOnly=yes --sshoption=UserKnownHostsFile=$T/known_hosts --sshoption=StrictHostKeyChecking=yes Vault" \
+  assert_not_contains "$(cat "$CALLS")" "syncoid --recursive --no-sync-snap --no-privilege-elevation --no-rollback --include-snaps=^autosnap_.*_(daily|monthly)$ --compress=none --sendoptions=Lce --recvoptions=u --sshkey=$T/id_ed25519 --sshoption=IdentitiesOnly=yes --sshoption=UserKnownHostsFile=$T/known_hosts --sshoption=StrictHostKeyChecking=yes Vault" \
     "no syncoid for the skipped job"
   assert_contains "$(cat "$CALLS")" \
     "Store offsite@fuzzy.starnix.net:offsite/Store" "other job ran"
