@@ -252,7 +252,7 @@ Two independent paths, with no overlap in what they can do:
 ### 5.5 Retention and pruning on fuzzy
 
 - sanoid config on fuzzy: `offsite/Store`, `recursive = yes`,
-  `autosnap = no`, `autoprune = yes`, `hourly = 24`, `daily = 30`,
+  `autosnap = no`, `autoprune = yes`, `hourly = 0`, `daily = 30`,
   `monthly = 12`, `yearly = 0`. The trees added in 10.1 get their own
   sections: `offsite/Comet` as for Store, the borg trees 7 daily only.
 - `offsite-prune` (root cron on fuzzy, daily at 12:00): exits quietly if the
@@ -260,7 +260,8 @@ Two independent paths, with no overlap in what they can do:
   `sanoid --prune-snapshots`.
 - Snapshots not named `autosnap_*` would never be pruned, so they are
   excluded from the send (in particular huginn's `syncoid_huginn*` snapshots
-  on `Store/bastille/vms/ipa9`).
+  on `Store/bastille/vms/ipa9`). Hourlies are excluded too (see 10.2), so
+  only daily and monthly `autosnap_` snapshots reach fuzzy.
 
 ## 6. Unlock script (sasha, manual)
 
@@ -420,10 +421,14 @@ updates), backups stop and alert every night until sasha runs
 
 ### 9.3 Gap limit
 
-Incrementals need a snapshot common to both sides. mimir keeps 3 monthlies,
-so if fuzzy stays locked or offline for more than about 90 days, the next run
-fails with a "no common snapshot" error. A full re-send is then needed, done
-by hand after deciding what to do with the old copy. syncoid's
+Incrementals start from fuzzy's newest snapshot, which must still exist
+on mimir (10.2). mimir keeps 30 dailies of Store and Comet, so if fuzzy
+stays locked or offline for more than 30 days, the next run refuses the
+datasets written since. sasha recovers by hand with `zfs rollback -r` on
+fuzzy to the newest snapshot mimir still has, a monthly for up to about
+90 days. Past that, or past 7 days for the borg trees, which have no
+monthlies, nothing is shared and a full re-send is needed, done by hand
+after deciding what to do with the old copy. syncoid's
 `--create-bookmark` would remove this limit, but it writes bookmarks on
 mimir's datasets, so it stays **off** under the no-pool-changes rule.
 
@@ -494,6 +499,28 @@ By the builder (review these):
 - `Vault/borgwarehouse-jason` is Jason's backup data. It now also sits on
   fuzzy, under the same GELI encryption as everything else.
 
+### 10.2 Dailies only (2026-12-22)
+
+The 2026-12-22 run failed for 7 Store datasets with `destination has been
+modified since most recent snapshot`. Cause: each run ended on mimir's
+00:00 hourly. mimir keeps hourlies for 24 hours, so by the next 00:30 run
+that snapshot was gone from mimir and syncoid sent from the 23:59 daily
+instead. ZFS accepts that only when the target was not written between
+the two, so the datasets written in that minute were refused. The same
+race made the first seed fail on 2026-12-20.
+
+By sasha:
+
+- Send only daily and monthly `autosnap_` snapshots, and keep no hourlies
+  on fuzzy. fuzzy only ever got one useful hourly a night.
+- One-time cleanup on fuzzy (done 2026-12-22 by hand, as root): `zfs
+  rollback -r` of each dataset to its newest daily, after checking mimir
+  still had all 57 of them. That destroyed one hourly per dataset.
+
+Effect: a night's copy always starts from a daily, which mimir keeps 30
+days (7 for the borg trees), so fuzzy can now miss up to 30 nights. See
+9.3 for what happens past that.
+
 ### Made by the designer (review these)
 
 - Names: pool `offsite`, GPT label `offsite0`, target `offsite/Store`,
@@ -505,8 +532,8 @@ By the builder (review these):
   `offsite-ctl`.
 - The unlock script uses the `bao` CLI and sasha's own login, and mimir gets
   no AppRole.
-- Retention on fuzzy: 24 hourlies, 30 dailies, 12 monthlies (7 dailies
-  for the borg trees, see 10.1). Pruning runs
+- Retention on fuzzy: 30 dailies, 12 monthlies, no hourlies (10.2; 7
+  dailies for the borg trees, see 10.1). Pruning runs
   from a cron on fuzzy, only while unlocked.
 - Nightly run at 00:30. Staleness check daily at 09:00, alerting at 72
   hours.

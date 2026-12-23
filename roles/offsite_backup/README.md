@@ -28,13 +28,17 @@ Run the script tests with `sh roles/offsite_backup/tests/run.sh`.
 ### What is replicated
 
 `offsite_backup_jobs` (role defaults) lists each dataset tree, in the
-order `offsite-backup` sends them. Only sanoid's `autosnap_` snapshots
-are sent, so a tree without them can't be added as is.
+order `offsite-backup` sends them. Only sanoid's daily and monthly
+`autosnap_` snapshots are sent, so a tree without them can't be added as
+is. Hourlies are left out: mimir prunes them after 24 hours, so the
+midnight hourly a run ends on would be gone by the next night's run, and
+any dataset written in the minute before midnight would then be refused
+with `destination has been modified since most recent snapshot`.
 
 | Source on mimir | Target on fuzzy | Mode | Kept on fuzzy |
 |---|---|---|---|
-| `Store` | `offsite/Store` | recursive | 24 hourly, 30 daily, 12 monthly |
-| `Comet` | `offsite/Comet` | recursive | 24 hourly, 30 daily, 12 monthly |
+| `Store` | `offsite/Store` | recursive | 30 daily, 12 monthly |
+| `Comet` | `offsite/Comet` | recursive | 30 daily, 12 monthly |
 | `Backup` | `offsite/Backup` | single | 7 daily |
 | `Vault/borgwarehouse-jason` | `offsite/Vault/borgwarehouse-jason` | recursive | 7 daily |
 
@@ -54,6 +58,11 @@ are sent, so a tree without them can't be added as is.
   `offsite/Backup` and `offsite/Vault/borgwarehouse-jason` on fuzzy and
   letting the next run send them again in full (about 2.3T). The 72-hour
   stale alert leaves about 4 days to unlock fuzzy before that happens.
+- **30-day limit for Store and Comet.** Each run starts from fuzzy's
+  newest daily, and mimir keeps 30. If fuzzy misses more than 30 nights,
+  find the newest snapshot of each refused dataset that mimir still has
+  (a monthly) and run `sudo zfs rollback -r` to it on fuzzy. Check mimir
+  has it first: the rollback destroys every newer snapshot on fuzzy.
 - Each job runs even if an earlier one failed. One failure fails the
   night: Discord names the failed sources, and `last_run.log` has a
   `=== source -> target` section per job.
@@ -198,9 +207,8 @@ mimir's direct Nebula path and push backups through the relay.
    `bao kv get -mount=secret -field=key_b64 offsite/fuzzy/geli`.
 3. Start the seed on mimir in tmux with `sudo /usr/local/sbin/offsite-backup`,
    or wait for 00:30. The Dec 2026 seed averaged 50-95 MB/s over USB 3,
-   or 3 to 6 hours a terabyte. If sanoid prunes an hourly snapshot the run
-   had queued, it fails with `dataset does not exist`; run it again and
-   it continues from the newest snapshot both sides share.
+   or 3 to 6 hours a terabyte. If a run fails partway, run it again and
+   it continues from the newest daily both sides share.
    Nightly runs that start in the meantime exit quietly, and the stale
    check stays quiet for up to 7 days while a run is in progress.
 4. When it finishes, compare the dataset lists for each job, e.g.

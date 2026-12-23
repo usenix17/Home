@@ -79,9 +79,12 @@ while read -r src dst mode; do
   rec=""
   [ "$mode" = recursive ] && rec=--recursive
   rc=0
+  # Dailies only: mimir prunes each hourly after 24h, so the midnight
+  # hourly sent tonight is gone by the next run and the stream breaks.
   # shellcheck disable=SC2086 # $rec is empty or one word
   syncoid $rec --no-sync-snap --no-privilege-elevation --no-rollback \
-    '--include-snaps=^autosnap_' --compress=none --sendoptions=Lce \
+    '--include-snaps=^autosnap_.*_(daily|monthly)$' \
+    --compress=none --sendoptions=Lce \
     --recvoptions=u "--sshkey=$OB_SSH_KEY" \
     --sshoption=IdentitiesOnly=yes \
     "--sshoption=UserKnownHostsFile=$OB_KNOWN_HOSTS" \
