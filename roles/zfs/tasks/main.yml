@@ -18,6 +18,15 @@
         name: zfsd
         state: started
 
+# --- Hide .zfs on data pools ------------------------------------------------
+- name: "Set snapdir=hidden on the data pool roots"
+  community.general.zfs:
+    name: "{{ item }}"
+    state: present
+    extra_zfs_properties:
+      snapdir: hidden
+  loop: "{{ zfs_snapdir_hidden_pools }}"
+
 # --- Periodic ZFS scrub ------------------------------------------------------
 # FreeBSD's daily periodic(8) run scrubs any pool not scrubbed in > threshold
 # days. Written to /etc/periodic.conf, not /etc/rc.conf.

@@ -6,6 +6,17 @@
 # spares automatically. Off by default on FreeBSD.
 zfs_zfsd_enable: true
 
+# snapdir=hidden on every data pool root (children inherit). TrueNAS left
+# Store and Backup at `visible`, so filesystem walkers stepped into
+# .zfs/snapshot and automounted each snapshot they touched: 2,903 mounts,
+# which pushed the PatchMon agent's check-in past the server's 64 KB limit
+# (413 every hour). Snapshots stay reachable by explicit .zfs path.
+zfs_snapdir_hidden_pools:
+  - Store
+  - Comet
+  - Backup
+  - Vault
+
 # Periodic scrub via FreeBSD's daily periodic(8): scrub any pool that has not
 # been scrubbed in more than `zfs_scrub_threshold_days` days. 14 matches the
 # prior TrueNAS ~bi-weekly cadence.
