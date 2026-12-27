@@ -47,7 +47,9 @@ done
 result "repeated failures from $PROBE get blocked" $r
 jcmd pfctl -t sshguard -T delete "$PROBE" >/dev/null
 
-remote "sudo -n grep -q \"Analyzing file: '/usr/local/bastille/jails/$JAIL/root/var/log/auth.log'\" /var/ossec/logs/ossec.log"
+# Open files, not ossec.log: its "Analyzing file" line is gone after rotation.
+remote "sudo -n sh -c 'procstat -f \$(pgrep wazuh-logcollector)'" \
+  | grep -q "/usr/local/bastille/jails/$JAIL/root/var/log/auth.log"
 result "mimir's Wazuh agent reads the jail auth.log" $?
 
 exit "$fail"
