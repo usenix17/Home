@@ -59,6 +59,10 @@ freebsd_swap_mirrors:
 # its own pf for sshguard (roles/bastille_borgwarehouse).
 bastille_devfs_net_ruleset: true
 
+# Base for every Bastille jail on mimir; matches the host. The running
+# jails were moved from 15.0 with `bastille upgrade` on 2026-12-27.
+bastille_release: "15.2-RELEASE"
+
 # Kernel hardening sysctls (roles/freebsd).
 freebsd_harden_sysctls: true
 

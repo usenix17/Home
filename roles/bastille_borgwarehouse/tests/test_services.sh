@@ -38,7 +38,7 @@ remote() { ssh $SSHO "$HOST" "$@"; }
 cfg=$(remote "sudo -n bastille cmd $JAIL sshd -T" 2>/dev/null)
 for want in 'allowusers borgwarehouse' 'passwordauthentication no' \
   'allowtcpforwarding no' 'permittty no' 'permitrootlogin no' 'port 22'; do
-  printf '%s\n' "$cfg" | grep -qx "$want"
+  printf '%s\n' "$cfg" | grep -qix "$want"  # OpenSSH 10.6 prints mixed case
   result "sshd -T: $want" $?
 done
 
