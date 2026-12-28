@@ -74,6 +74,7 @@
     group: wheel
     mode: "0755"
   loop:
+    - offsite-autopower
     - offsite-ctl
     - offsite-prune
     - offsite-updates
@@ -337,3 +338,24 @@
   loop:
     - hw.dmar.enable
     - hw.iommu.dma
+
+# --- Power back on after a power cut (2026-12-26: fuzzy stayed off) ---
+
+- name: "Install the auto power-on rc script"
+  ansible.builtin.copy:
+    src: offsite_autopower.rc
+    dest: /usr/local/etc/rc.d/offsite_autopower
+    owner: root
+    group: wheel
+    mode: "0555"
+
+- name: "Run auto power-on at boot"
+  community.general.sysrc:
+    name: offsite_autopower_enable
+    value: "{{ 'YES' if offsite_backup_autopower else 'NO' }}"
+
+- name: "Enable auto power-on now"
+  ansible.builtin.command: /usr/local/sbin/offsite-autopower
+  register: offsite_backup_autopower_run
+  changed_when: "'enabled' in offsite_backup_autopower_run.stdout"
+  when: offsite_backup_autopower

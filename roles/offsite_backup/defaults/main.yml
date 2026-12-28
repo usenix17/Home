@@ -91,3 +91,6 @@ offsite_backup_updates_curlrc: "/usr/local/etc/offsite-updates/discord.curlrc"
 # Thunderbolt. Tested on fuzzy 2026-12-05: all PCI devices re-mapped,
 # no faults, gigabit line rate from mimir.
 offsite_backup_iommu: true
+
+# Power fuzzy back on after a power cut (Macs default to staying off).
+offsite_backup_autopower: true

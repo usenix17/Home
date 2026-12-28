@@ -1,0 +1,19 @@
+#!/bin/sh
+#
+# PROVIDE: offsite_autopower
+# REQUIRE: FILESYSTEMS
+# KEYWORD: nojail
+#
+# IaC Controlled (roles/offsite_backup). Re-arms auto power-on after a
+# power cut on every boot, in case the firmware reset the chipset bit.
+
+. /etc/rc.subr
+
+name=offsite_autopower
+rcvar=offsite_autopower_enable
+start_cmd="/usr/local/sbin/offsite-autopower"
+stop_cmd=":"
+
+load_rc_config $name
+: "${offsite_autopower_enable:=NO}"
+run_rc_command "$1"

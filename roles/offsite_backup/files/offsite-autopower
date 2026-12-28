@@ -1,0 +1,45 @@
+#!/bin/sh
+# offsite-autopower: make fuzzy power back on by itself after a power
+# cut. A Mac's chipset defaults to staying off (AFTERG3_EN, bit 0 of
+# GEN_PMCON_3 at 0xa4 in the LPC bridge); macOS sets it through pmset
+# autorestart, FreeBSD has nothing, so this clears it on every boot.
+# The drive still comes back locked; offsite-unlock stays manual.
+# Exit: 0 on (prints "enabled" when it changed), 1 unsupported/failed.
+set -eu
+PATH="${OFFSITE_PATH:-/sbin:/bin:/usr/sbin:/usr/bin}"
+
+DEV=pci0:0:31:0
+REG=0xa4
+# Macmini7,1's Lynx Point-LP LPC bridge; other chipsets keep this
+# register elsewhere, so refuse rather than poke an unknown one.
+WANT="vendor=0x8086 device=0x9c43"
+
+log() {
+  logger -p "daemon.$1" -t offsite-autopower "$2"
+}
+
+die() {
+  log err "$1"
+  echo "offsite-autopower: $1" >&2
+  exit 1
+}
+
+info=$(pciconf -l "$DEV" 2>/dev/null) || die "no PCI device at $DEV"
+case "$info" in
+  *"$WANT"*) ;;
+  *) die "unsupported chipset at $DEV: $info" ;;
+esac
+
+read_reg() {
+  printf '%d' "0x$(pciconf -r -b "$DEV" "$REG" | tr -d ' ')"
+}
+
+v=$(read_reg)
+[ $((v & 1)) -eq 1 ] || exit 0
+
+# Bit 1 (PWR_FLR) is write-1-to-clear: write it as 0 to keep it.
+new=$(printf '0x%02x' $((v & 0xfc)))
+pciconf -w -b "$DEV" "$REG" "$new"
+[ $(($(read_reg) & 1)) -eq 0 ] || die "AFTERG3_EN still set after write"
+log notice "auto power-on after power loss enabled"
+echo enabled

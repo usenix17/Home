@@ -176,7 +176,14 @@ would otherwise sit on fuzzy's unencrypted boot disk. It also:
 - runs `offsite-updates` every Sunday at 06:00: `pkg upgrade -y`
   (packages and base), then a Discord report of what changed, any
   `pkg audit` findings and whether a new kernel waits for a reboot. It
-  never reboots, because a reboot locks the drive.
+  never reboots, because a reboot locks the drive;
+- powers fuzzy back on by itself after a power cut
+  (`offsite_backup_autopower`). A Mac stays off after power loss by
+  default; `offsite-autopower` clears the chipset bit (AFTERG3_EN) now
+  and again at every boot. It refuses any chipset but the Macmini7,1's.
+  The drive still comes back locked, so `offsite-unlock` is needed as
+  after any reboot, but mimir's next run alerts "LOCKED" instead of
+  "unreachable" and fuzzy is reachable to unlock remotely.
 
 To do when fuzzy moves offsite: block outbound traffic from fuzzy to
 the friend's LAN (RFC1918) except its gateway, so a compromised fuzzy
