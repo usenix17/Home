@@ -25,9 +25,10 @@ certbot_packages:
 certbot_le_src: "/mnt/Backup/letsencrypt"
 certbot_le_dst: "/etc/letsencrypt"
 
-# Cloudflare API token credential (certbot-dns-cloudflare). Value from vault.
+# Cloudflare API token credential (certbot-dns-cloudflare), from OpenBao
+# (group_vars/all/cloudflare.yml).
 certbot_cloudflare_cred_path: "/usr/local/etc/certbot_cloudflare.conf"
-certbot_cloudflare_api_token: "{{ vault_certbot_cloudflare_api_token | default('CHANGE_ME_IN_VAULT') }}"
+certbot_cloudflare_api_token: "{{ vault_certbot_cloudflare_api_token }}"
 
 # Weekly renewal via periodic(8) (the packaged mechanism).
 certbot_weekly_enable: "YES"

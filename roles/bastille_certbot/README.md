@@ -31,7 +31,7 @@ certificate using the **DNS-01 challenge via Cloudflare**, on a weekly
 |----------|---------|-------|
 | `certbot_jail_ip` | `192.168.1.9` | static (was DHCP) |
 | `certbot_le_src` / `certbot_le_dst` | `/mnt/Backup/letsencrypt` -> `/etc/letsencrypt` | nullfs config |
-| `certbot_cloudflare_api_token` | `vault_certbot_cloudflare_api_token` | set in vault |
+| `certbot_cloudflare_api_token` | `vault_certbot_cloudflare_api_token` | from OpenBao (`group_vars/all/cloudflare.yml`) |
 | `certbot_deploy_hook` | `""` | old TrueNAS hook retired |
 | `certbot_primary_domain` | `mimir.starnix.net` | verification target |
 

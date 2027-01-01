@@ -41,12 +41,9 @@ ansible-playbook -i inventory/inventory.yml playbooks/nsm_sensor.yml --tags suri
 ```
 
 ## Prerequisites (before the `cert` tag)
-- `vault_certbot_cloudflare_api_token` currently lives in `group_vars/storage`
-  (mimir scope) -- huginn is NOT in `storage`, so it is undefined here. Provision
-  it in huginn's scope before running the cert task: add a vaulted
-  `group_vars/nsm.yml` with `vault_certbot_cloudflare_api_token: <token>`, or move
-  it to `group_vars/all` if you want it cluster-wide. Until then `nsm_cf_api_token`
-  falls back to `CHANGE_ME_IN_VAULT` and certbot will fail.
+- `vault_certbot_cloudflare_api_token` is read from OpenBao by
+  `inventory/group_vars/all/cloudflare.yml`, so the controller needs
+  `VAULT_ADDR` and a token that can read `secret/cluster/certmanager-secrets`.
 
 ## One-time cutover on the already-hand-built huginn
 - `local.zeek` already has the three tap lines added by hand (unmarked); this
