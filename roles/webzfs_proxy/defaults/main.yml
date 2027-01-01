@@ -7,8 +7,8 @@
 webzfs_proxy_domain: "mimir.starnix.net"
 webzfs_proxy_upstream: "127.0.0.1:26619"   # webzfs gunicorn/uvicorn bind
 
-# Let's Encrypt via Cloudflare DNS-01. The token is a SECRET -- provide
-# vault_certbot_cloudflare_api_token via ansible-vault (group_vars/storage.yml).
+# Let's Encrypt via Cloudflare DNS-01. The token is a SECRET, read from
+# OpenBao by inventory/group_vars/all/cloudflare.yml.
 webzfs_proxy_le_email: "sasha@starnix.net"
 webzfs_proxy_cf_token: "{{ vault_certbot_cloudflare_api_token }}"
 webzfs_proxy_cf_credentials: "/usr/local/etc/letsencrypt/cloudflare.ini"

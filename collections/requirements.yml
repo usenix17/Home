@@ -17,6 +17,9 @@ collections:
   - name: ansible.windows
   - name: community.crypto
   - name: community.general
+  # OpenBao lookups (inventory/group_vars/all/cloudflare.yml). Needs hvac.
+  - name: community.hashi_vault
+    version: "7.1.0"
   - name: community.mysql
   - name: community.network
   - name: community.windows

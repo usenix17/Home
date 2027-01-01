@@ -1,0 +1,10 @@
+---
+# Cloudflare DNS-01 token for host certbot (webzfs_proxy, bastille_certbot,
+# nsm_sensor). Read from OpenBao at run time so a stale copy outside git can't
+# be redeployed. It is cert-manager's token, shared on purpose since the old
+# host token went invalid in Dec 2026. Needs VAULT_ADDR plus a token with read
+# on secret/cluster/certmanager-secrets (VAULT_TOKEN or ~/.vault-token).
+vault_certbot_cloudflare_api_token: >-
+  {{ lookup('community.hashi_vault.vault_kv2_get',
+            'cluster/certmanager-secrets',
+            engine_mount_point='secret').secret['api-token'] }}
